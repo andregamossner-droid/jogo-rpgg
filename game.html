@@ -1,0 +1,2560 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arinar Online - Clone Warspear</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#000; color:#fff; font-family:'Courier New',monospace; overflow:hidden; user-select:none; }
+  #gameCanvas { display:block; }
+
+  /* ===== TELAS DE UI ===== */
+  .screen { position:fixed; top:0;left:0;width:100%;height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:100; }
+  .screen.hidden { display:none; }
+
+  /* Tela de título */
+  #titleScreen { background:radial-gradient(ellipse at center, #1a0a2e 0%, #000 100%); }
+  #titleScreen h1 { font-size:3em; color:#c8a800; text-shadow:0 0 20px #c8a800,0 0 40px #8b6914; letter-spacing:4px; margin-bottom:10px; }
+  #titleScreen h2 { font-size:1.2em; color:#8888aa; margin-bottom:40px; letter-spacing:2px; }
+  .btn { background:linear-gradient(180deg,#3a2060,#1a0a30); border:2px solid #c8a800; color:#c8a800; padding:12px 32px; font-size:1.1em; font-family:'Courier New',monospace; cursor:pointer; margin:8px; letter-spacing:2px; transition:all 0.2s; }
+  .btn:hover { background:linear-gradient(180deg,#5a3090,#2a1050); box-shadow:0 0 15px #c8a800; }
+  .btn:active { transform:scale(0.97); }
+
+  /* Tela de criação de personagem */
+  #charScreen { background:radial-gradient(ellipse at center, #0a1a2e 0%, #000 100%); }
+  #charScreen h2 { font-size:2em; color:#c8a800; margin-bottom:20px; text-shadow:0 0 10px #c8a800; }
+  .char-panel { display:flex; gap:30px; margin-bottom:20px; }
+  .faction-card { background:rgba(0,0,0,0.7); border:2px solid #444; padding:20px; width:200px; cursor:pointer; text-align:center; transition:all 0.2s; }
+  .faction-card:hover,.faction-card.selected { border-color:#c8a800; box-shadow:0 0 15px #c8a800; }
+  .faction-card h3 { color:#c8a800; margin-bottom:8px; }
+  .faction-card p { color:#aaa; font-size:0.85em; }
+  .class-grid { display:flex; gap:15px; flex-wrap:wrap; justify-content:center; margin-bottom:20px; }
+  .class-card { background:rgba(0,0,0,0.7); border:2px solid #444; padding:15px; width:160px; cursor:pointer; text-align:center; transition:all 0.2s; }
+  .class-card:hover,.class-card.selected { border-color:#c8a800; box-shadow:0 0 10px #c8a800; }
+  .class-card h4 { color:#c8a800; margin-bottom:5px; }
+  .class-card p { color:#aaa; font-size:0.8em; }
+  .class-icon { font-size:2.5em; margin-bottom:8px; }
+  #nameInput { background:#111; border:2px solid #c8a800; color:#fff; padding:8px 16px; font-size:1.1em; font-family:'Courier New',monospace; width:250px; text-align:center; margin-bottom:15px; }
+  #nameInput:focus { outline:none; box-shadow:0 0 10px #c8a800; }
+  .char-label { color:#aaa; font-size:0.9em; margin-bottom:8px; }
+
+  /* HUD */
+  #hud { position:fixed; top:0;left:0;width:100%;height:100%; pointer-events:none; z-index:50; }
+  #hud.hidden { display:none; }
+  #hudTop { position:absolute; top:8px; left:8px; display:flex; flex-direction:column; gap:4px; pointer-events:all; }
+  .bar-container { display:flex; align-items:center; gap:6px; }
+  .bar-label { color:#ddd; font-size:0.75em; width:30px; }
+  .bar-bg { background:#222; border:1px solid #555; width:160px; height:14px; position:relative; }
+  .bar-fill { height:100%; transition:width 0.2s; }
+  .bar-hp { background:linear-gradient(90deg,#8b0000,#cc0000); }
+  .bar-mp { background:linear-gradient(90deg,#00008b,#0000cc); }
+  .bar-xp { background:linear-gradient(90deg,#006600,#00aa00); }
+  .bar-text { position:absolute; top:0;left:0;right:0;bottom:0; text-align:center; font-size:0.7em; line-height:14px; color:#fff; text-shadow:1px 1px 2px #000; }
+  #hudInfo { position:absolute; top:8px; left:220px; color:#ddd; font-size:0.8em; line-height:1.6; }
+  #hudInfo span { color:#c8a800; }
+
+  /* Barra de skills */
+  #skillBar { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); display:flex; gap:6px; pointer-events:all; }
+  .skill-slot { width:52px; height:52px; background:#111; border:2px solid #555; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:0.65em; color:#aaa; cursor:pointer; position:relative; transition:border-color 0.1s; }
+  .skill-slot:hover { border-color:#c8a800; }
+  .skill-slot .sk-icon { font-size:1.8em; }
+  .skill-slot .sk-key { position:absolute; bottom:2px; right:3px; color:#888; font-size:0.7em; }
+  .skill-slot .sk-cd { position:absolute; top:0;left:0;right:0;bottom:0; background:rgba(0,0,0,0.7); display:flex; align-items:center; justify-content:center; font-size:1.1em; color:#fff; }
+  .skill-slot .sk-cd.hidden { display:none; }
+
+  /* Minimapa */
+  #minimap { position:absolute; top:8px; right:8px; pointer-events:all; }
+  #minimapCanvas { border:2px solid #555; background:#111; }
+  #minimapLabel { color:#888; font-size:0.7em; text-align:center; }
+
+  /* Chat */
+  #chatBox { position:absolute; bottom:80px; left:8px; width:300px; pointer-events:all; }
+  #chatMessages { background:rgba(0,0,0,0.6); border:1px solid #333; height:100px; overflow-y:auto; padding:4px 6px; font-size:0.72em; line-height:1.4; }
+  #chatMessages p { margin-bottom:2px; }
+  .chat-system { color:#aaa; }
+  .chat-pvp { color:#ff4444; }
+  .chat-loot { color:#c8a800; }
+  .chat-level { color:#00ff88; }
+  .chat-quest { color:#88aaff; }
+
+  /* Painel de quests */
+  #questPanel { position:absolute; top:8px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.75); border:1px solid #555; padding:6px 12px; font-size:0.75em; color:#ddd; max-width:300px; pointer-events:all; }
+  #questPanel strong { color:#88aaff; }
+
+  /* Inventário */
+  #inventoryPanel { position:fixed; top:50%;left:50%;transform:translate(-50%,-50%); background:#0d0d1a; border:2px solid #c8a800; padding:20px; z-index:200; display:none; min-width:380px; }
+  #inventoryPanel h3 { color:#c8a800; margin-bottom:12px; text-align:center; }
+  #inventoryGrid { display:grid; grid-template-columns:repeat(5,52px); gap:4px; margin-bottom:12px; }
+  .inv-slot { width:52px; height:52px; background:#111; border:1px solid #444; display:flex; align-items:center; justify-content:center; font-size:1.5em; cursor:pointer; position:relative; }
+  .inv-slot:hover { border-color:#c8a800; }
+  .inv-slot .item-qty { position:absolute; bottom:1px; right:3px; font-size:0.65em; color:#c8a800; }
+  .inv-slot.equipped { border-color:#00ff88; }
+  #equipPanel { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .equip-slot { width:52px; height:52px; background:#0a0a15; border:2px solid #333; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:0.6em; color:#666; cursor:pointer; }
+  .equip-slot:hover { border-color:#c8a800; }
+  .equip-slot.has-item { border-color:#555; color:#aaa; }
+  #statsPanel { font-size:0.8em; color:#aaa; line-height:1.8; }
+  #statsPanel span { color:#c8a800; }
+  .close-btn { position:absolute; top:8px; right:10px; background:none; border:none; color:#c8a800; font-size:1.3em; cursor:pointer; }
+
+  /* Tooltip de item */
+  #itemTooltip { position:fixed; background:#0d0d1a; border:1px solid #c8a800; padding:10px; font-size:0.78em; color:#ddd; z-index:300; display:none; max-width:200px; pointer-events:none; }
+  #itemTooltip h4 { color:#c8a800; margin-bottom:5px; }
+  #itemTooltip .item-rarity { font-size:0.85em; margin-bottom:4px; }
+  .rarity-common { color:#aaa; }
+  .rarity-uncommon { color:#00cc00; }
+  .rarity-rare { color:#0088ff; }
+  .rarity-epic { color:#aa00ff; }
+
+  /* Painel de skills tree */
+  #skillTreePanel { position:fixed; top:50%;left:50%;transform:translate(-50%,-50%); background:#0d0d1a; border:2px solid #c8a800; padding:20px; z-index:200; display:none; min-width:400px; }
+  #skillTreePanel h3 { color:#c8a800; margin-bottom:12px; text-align:center; }
+  .skill-tree-item { display:flex; align-items:center; gap:12px; margin-bottom:10px; padding:8px; background:#111; border:1px solid #333; }
+  .skill-tree-item .sk-icon { font-size:2em; width:40px; text-align:center; }
+  .skill-tree-info { flex:1; }
+  .skill-tree-info h4 { color:#c8a800; font-size:0.9em; }
+  .skill-tree-info p { color:#888; font-size:0.75em; }
+  .skill-tree-info .sk-level { color:#00ff88; font-size:0.8em; }
+  .upgrade-btn { background:#1a0a30; border:1px solid #c8a800; color:#c8a800; padding:4px 10px; cursor:pointer; font-size:0.75em; font-family:'Courier New',monospace; }
+  .upgrade-btn:hover { background:#3a2060; }
+  .upgrade-btn:disabled { opacity:0.4; cursor:default; }
+
+  /* Mapa mundial */
+  #worldMapPanel { position:fixed; top:50%;left:50%;transform:translate(-50%,-50%); background:#0d0d1a; border:2px solid #c8a800; padding:20px; z-index:200; display:none; }
+  #worldMapPanel h3 { color:#c8a800; margin-bottom:12px; text-align:center; }
+  #worldMapCanvas { border:1px solid #555; }
+
+  /* Tutorial */
+  #tutorialBox { position:fixed; bottom:150px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.85); border:2px solid #c8a800; padding:14px 20px; z-index:150; max-width:420px; text-align:center; font-size:0.85em; color:#ddd; display:none; }
+  #tutorialBox strong { color:#c8a800; }
+  #tutorialBox .tut-next { margin-top:10px; color:#888; font-size:0.8em; }
+
+  /* Game Over */
+  #gameOverScreen { background:rgba(0,0,0,0.9); }
+  #gameOverScreen h2 { font-size:2.5em; color:#cc0000; text-shadow:0 0 20px #cc0000; margin-bottom:20px; }
+  #gameOverScreen p { color:#aaa; margin-bottom:30px; }
+
+  /* Barra de guerra de facções */
+  #factionBar { position:absolute; bottom:70px; left:50%; transform:translateX(-50%); width:300px; pointer-events:all; }
+  #factionBar .fb-label { display:flex; justify-content:space-between; font-size:0.7em; color:#aaa; margin-bottom:2px; }
+  #factionBarBg { background:#222; border:1px solid #555; height:10px; position:relative; }
+  #factionBarFill { height:100%; background:linear-gradient(90deg,#4444cc,#8888ff); transition:width 0.3s; }
+  #factionBarFill2 { position:absolute; right:0; top:0; height:100%; background:linear-gradient(90deg,#cc4444,#ff8888); transition:width 0.3s; }
+
+  /* Notificação flutuante */
+  #floatNotif { position:fixed; top:30%; left:50%; transform:translateX(-50%); font-size:1.4em; color:#c8a800; text-shadow:0 0 10px #c8a800; z-index:400; pointer-events:none; opacity:0; transition:opacity 0.3s; text-align:center; }
+
+  /* Painel de diálogo NPC */
+  #npcDialog { position:fixed; bottom:160px; left:50%; transform:translateX(-50%); background:#0d0d1a; border:2px solid #c8a800; padding:16px 24px; z-index:200; max-width:500px; display:none; }
+  #npcDialog h4 { color:#c8a800; margin-bottom:8px; }
+  #npcDialog p { color:#ddd; font-size:0.85em; margin-bottom:12px; }
+  .dialog-options { display:flex; flex-direction:column; gap:6px; }
+  .dialog-opt { background:#111; border:1px solid #444; color:#aaa; padding:6px 12px; cursor:pointer; font-size:0.8em; text-align:left; font-family:'Courier New',monospace; }
+  .dialog-opt:hover { border-color:#c8a800; color:#c8a800; }
+
+  /* Painel de evento sazonal */
+  #eventBanner { position:absolute; top:60px; right:8px; background:rgba(0,0,0,0.8); border:1px solid #00aaff; padding:6px 10px; font-size:0.72em; color:#88ccff; display:none; }
+  #eventBanner strong { color:#00aaff; }
+</style>
+</head>
+<body>
+
+<!-- Canvas principal do jogo -->
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD (visível durante o jogo) -->
+<div id="hud" class="hidden">
+  <div id="hudTop">
+    <div class="bar-container">
+      <span class="bar-label">HP</span>
+      <div class="bar-bg"><div class="bar-fill bar-hp" id="barHp" style="width:100%"></div><div class="bar-text" id="barHpTxt">100/100</div></div>
+    </div>
+    <div class="bar-container">
+      <span class="bar-label">MP</span>
+      <div class="bar-bg"><div class="bar-fill bar-mp" id="barMp" style="width:100%"></div><div class="bar-text" id="barMpTxt">80/80</div></div>
+    </div>
+    <div class="bar-container">
+      <span class="bar-label">EXP</span>
+      <div class="bar-bg" style="width:160px"><div class="bar-fill bar-xp" id="barXp" style="width:0%"></div><div class="bar-text" id="barXpTxt">0/100</div></div>
+    </div>
+  </div>
+  <div id="hudInfo">
+    Nível: <span id="hudLevel">1</span> &nbsp;|&nbsp; Ouro: <span id="hudGold">0</span> &nbsp;|&nbsp; <span id="hudClass">-</span> &nbsp;|&nbsp; <span id="hudFaction">-</span>
+  </div>
+  <div id="minimap">
+    <canvas id="minimapCanvas" width="130" height="130"></canvas>
+    <div id="minimapLabel">Minimapa</div>
+  </div>
+  <div id="questPanel">
+    <strong>Missão Ativa:</strong> <span id="questText">Nenhuma</span>
+    <div id="questProgress" style="color:#aaa;font-size:0.9em;margin-top:2px;"></div>
+  </div>
+  <div id="chatBox">
+    <div id="chatMessages"></div>
+  </div>
+  <div id="skillBar">
+    <div class="skill-slot" id="sk0" onclick="useSkill(0)" title="Ataque básico">
+      <span class="sk-icon">⚔️</span><span class="sk-key">1</span>
+      <div class="sk-cd hidden" id="cd0"></div>
+    </div>
+    <div class="skill-slot" id="sk1" onclick="useSkill(1)" title="Skill 1">
+      <span class="sk-icon" id="sk1icon">🗡️</span><span class="sk-key">2</span>
+      <div class="sk-cd hidden" id="cd1"></div>
+    </div>
+    <div class="skill-slot" id="sk2" onclick="useSkill(2)" title="Skill 2">
+      <span class="sk-icon" id="sk2icon">✨</span><span class="sk-key">3</span>
+      <div class="sk-cd hidden" id="cd2"></div>
+    </div>
+    <div class="skill-slot" id="sk3" onclick="useSkill(3)" title="Skill 3">
+      <span class="sk-icon" id="sk3icon">🌀</span><span class="sk-key">4</span>
+      <div class="sk-cd hidden" id="cd3"></div>
+    </div>
+    <div class="skill-slot" id="sk4" onclick="useSkill(4)" title="Skill 4">
+      <span class="sk-icon" id="sk4icon">💥</span><span class="sk-key">5</span>
+      <div class="sk-cd hidden" id="cd4"></div>
+    </div>
+    <div class="skill-slot" onclick="toggleInventory()" title="Inventário (I)">
+      <span class="sk-icon">🎒</span><span class="sk-key">I</span>
+    </div>
+    <div class="skill-slot" onclick="toggleSkillTree()" title="Skills (K)">
+      <span class="sk-icon">📖</span><span class="sk-key">K</span>
+    </div>
+    <div class="skill-slot" onclick="toggleWorldMap()" title="Mapa (M)">
+      <span class="sk-icon">🗺️</span><span class="sk-key">M</span>
+    </div>
+  </div>
+  <div id="factionBar">
+    <div class="fb-label"><span id="fbLeft">Sentinelas: 0</span><span id="fbRight">Legião: 0</span></div>
+    <div id="factionBarBg">
+      <div id="factionBarFill" style="width:50%"></div>
+      <div id="factionBarFill2" style="width:50%"></div>
+    </div>
+  </div>
+  <div id="eventBanner">
+    <strong>🎉 Evento:</strong> <span id="eventName">Galope da Ira</span> — Bônus de EXP +50%!
+  </div>
+</div>
+
+<!-- Tela de título -->
+<div id="titleScreen" class="screen">
+  <h1>⚔ ARINAR ONLINE ⚔</h1>
+  <h2>Clone Inspirado em Warspear Online • v13.2.2</h2>
+  <button class="btn" onclick="showCharScreen()">▶ NOVO JOGO</button>
+  <button class="btn" onclick="loadGame()">📂 CONTINUAR</button>
+  <p style="color:#555;font-size:0.75em;margin-top:20px;">WASD/Setas: mover • Click: atacar • 1-5: skills • I: inventário • M: mapa • K: skills</p>
+</div>
+
+<!-- Tela de criação de personagem -->
+<div id="charScreen" class="screen hidden">
+  <h2>⚔ CRIE SEU PERSONAGEM ⚔</h2>
+  <div class="char-label">Escolha sua Facção:</div>
+  <div class="char-panel">
+    <div class="faction-card" id="fc-sentinels" onclick="selectFaction('Sentinelas')">
+      <h3>⚔ SENTINELAS</h3>
+      <p>Elfos e Humanos guardiões da luz. Bônus em magia e agilidade.</p>
+      <p style="color:#88aaff;font-size:0.8em;margin-top:8px;">Raças: Elfo, Humano</p>
+    </div>
+    <div class="faction-card" id="fc-legion" onclick="selectFaction('Legião')">
+      <h3>🔥 LEGIÃO</h3>
+      <p>Orcs e Mortos-vivos guerreiros das trevas. Bônus em força e vitalidade.</p>
+      <p style="color:#ff8888;font-size:0.8em;margin-top:8px;">Raças: Orc, Morto-vivo</p>
+    </div>
+  </div>
+  <div class="char-label">Escolha sua Classe:</div>
+  <div class="class-grid">
+    <div class="class-card" id="cc-paladin" onclick="selectClass('Paladino')">
+      <div class="class-icon">🛡️</div>
+      <h4>PALADINO</h4>
+      <p>Tank sagrado. Escudo, cura e stun.</p>
+    </div>
+    <div class="class-card" id="cc-rogue" onclick="selectClass('Ladino')">
+      <div class="class-icon">🗡️</div>
+      <h4>LADINO</h4>
+      <p>DPS furtivo. Stealth, veneno e mobilidade.</p>
+    </div>
+    <div class="class-card" id="cc-charmer" onclick="selectClass('Charmer')">
+      <div class="class-icon">🐾</div>
+      <h4>CHARMER</h4>
+      <p>Suporte com minions. Invoca criaturas e cura aliados.</p>
+    </div>
+    <div class="class-card" id="cc-beastmaster" onclick="selectClass('Beastmaster')">
+      <div class="class-icon">🏹</div>
+      <h4>BEASTMASTER</h4>
+      <p>Ranged com pet. Lobo de ataque e chuva de flechas.</p>
+    </div>
+  </div>
+  <div class="char-label">Nome do Personagem:</div>
+  <input type="text" id="nameInput" placeholder="Digite seu nome..." maxlength="16">
+  <button class="btn" onclick="startGame()">⚔ ENTRAR EM ARINAR</button>
+  <button class="btn" style="font-size:0.85em;" onclick="showTitle()">← Voltar</button>
+</div>
+
+<!-- Game Over -->
+<div id="gameOverScreen" class="screen hidden">
+  <h2>💀 VOCÊ MORREU 💀</h2>
+  <p id="gameOverMsg">Você perdeu 5% de EXP e foi transportado para a cidade.</p>
+  <button class="btn" onclick="respawnPlayer()">🔄 RESSUSCITAR</button>
+</div>
+
+<!-- Inventário -->
+<div id="inventoryPanel">
+  <button class="close-btn" onclick="toggleInventory()">✕</button>
+  <h3>🎒 INVENTÁRIO</h3>
+  <div style="display:flex;gap:20px;">
+    <div>
+      <div style="color:#888;font-size:0.75em;margin-bottom:6px;">EQUIPAMENTOS</div>
+      <div id="equipPanel">
+        <div class="equip-slot" id="eq-weapon" onclick="unequipSlot('weapon')" title="Arma">⚔<br>Arma</div>
+        <div class="equip-slot" id="eq-armor" onclick="unequipSlot('armor')" title="Armadura">🛡<br>Armad.</div>
+        <div class="equip-slot" id="eq-ring" onclick="unequipSlot('ring')" title="Anel">💍<br>Anel</div>
+        <div class="equip-slot" id="eq-amulet" onclick="unequipSlot('amulet')" title="Amuleto">📿<br>Amul.</div>
+        <div class="equip-slot" id="eq-boots" onclick="unequipSlot('boots')" title="Botas">👢<br>Botas</div>
+      </div>
+      <div style="color:#888;font-size:0.75em;margin-bottom:6px;margin-top:10px;">ATRIBUTOS</div>
+      <div id="statsPanel"></div>
+    </div>
+    <div>
+      <div style="color:#888;font-size:0.75em;margin-bottom:6px;">MOCHILA (5×5)</div>
+      <div id="inventoryGrid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Tooltip de item -->
+<div id="itemTooltip"></div>
+
+<!-- Skill Tree -->
+<div id="skillTreePanel">
+  <button class="close-btn" onclick="toggleSkillTree()">✕</button>
+  <h3>📖 ÁRVORE DE HABILIDADES</h3>
+  <div id="skillTreeContent"></div>
+  <p style="color:#888;font-size:0.75em;margin-top:10px;">Pontos de habilidade: <span id="skillPoints" style="color:#c8a800;">0</span></p>
+</div>
+
+<!-- Mapa Mundial -->
+<div id="worldMapPanel">
+  <button class="close-btn" onclick="toggleWorldMap()">✕</button>
+  <h3>🗺️ MAPA DE ARINAR</h3>
+  <canvas id="worldMapCanvas" width="500" height="400"></canvas>
+  <p style="color:#888;font-size:0.72em;margin-top:6px;">Sua posição: <span id="mapCoords" style="color:#c8a800;"></span></p>
+</div>
+
+<!-- Tutorial -->
+<div id="tutorialBox">
+  <div id="tutText"></div>
+  <div class="tut-next">Pressione <strong>ESPAÇO</strong> ou clique para continuar</div>
+</div>
+
+<!-- Diálogo NPC -->
+<div id="npcDialog">
+  <h4 id="npcName">NPC</h4>
+  <p id="npcText"></p>
+  <div class="dialog-options" id="npcOptions"></div>
+</div>
+
+<!-- Notificação flutuante -->
+<div id="floatNotif" id="floatNotif"></div>
+
+<script>
+// ============================================================
+// ARINAR ONLINE - Clone Warspear Online
+// Desenvolvido em HTML5/CSS/JS puro - PT-BR
+// ============================================================
+
+// ===== CONSTANTES =====
+const TILE_SIZE = 32;
+const MAP_W = 120; // tiles de largura
+const MAP_H = 120; // tiles de altura
+const WORLD_W = MAP_W * TILE_SIZE; // 3840px
+const WORLD_H = MAP_H * TILE_SIZE; // 3840px
+const FPS = 60;
+
+// Tipos de tile
+const T = {
+  GRASS:0, FOREST:1, MOUNTAIN:2, WATER:3, DESERT:4,
+  SNOW:5, ROAD:6, TOWN:7, DUNGEON:8, PVP:9, LAVA:10
+};
+
+// Cores dos tiles
+const TILE_COLORS = {
+  [T.GRASS]:   '#2d5a1b',
+  [T.FOREST]:  '#1a3d0e',
+  [T.MOUNTAIN]:'#5a5a5a',
+  [T.WATER]:   '#1a3a6e',
+  [T.DESERT]:  '#c8a840',
+  [T.SNOW]:    '#d0e8f0',
+  [T.ROAD]:    '#7a6a4a',
+  [T.TOWN]:    '#8a6a3a',
+  [T.DUNGEON]: '#2a1a3a',
+  [T.PVP]:     '#4a0000',
+  [T.LAVA]:    '#8b2000'
+};
+
+const TILE_NAMES = {
+  [T.GRASS]:'Planície de Arinar', [T.FOREST]:'Floresta Sombria',
+  [T.MOUNTAIN]:'Montanhas Geladas', [T.WATER]:'Rio Sagrado',
+  [T.DESERT]:'Deserto de Almahad', [T.SNOW]:'Ilha Nevada (Snowy Bound)',
+  [T.ROAD]:'Estrada Real', [T.TOWN]:'Cidade de Arinar',
+  [T.DUNGEON]:'Masmorra', [T.PVP]:'Zona PvP', [T.LAVA]:'Terras Vulcânicas'
+};
+
+// ===== ESTADO GLOBAL =====
+let canvas, ctx, minimapCanvas, minimapCtx;
+let gameState = 'title'; // title | char | playing | gameover
+let lastTime = 0;
+let tileMap = [];
+let entities = []; // inimigos, NPCs, bots, minions
+let particles = [];
+let floatingTexts = [];
+let projectiles = [];
+let lootDrops = [];
+let factionPoints = { sentinelas: 50, legiao: 50 };
+let eventActive = false;
+let eventTimer = 0;
+let chatQueue = [];
+let chatTimer = 0;
+let keys = {};
+let mouseWorld = {x:0,y:0};
+let mouseScreen = {x:0,y:0};
+let tutorialStep = 0;
+let tutorialActive = false;
+let npcDialogOpen = false;
+let currentNPC = null;
+let skillPoints = 0;
+let autoAttackTarget = null;
+let autoAttackTimer = 0;
+let gameTime = 0; // segundos
+let dailyReset = false;
+
+// ===== PLAYER =====
+let player = {
+  x: 60*TILE_SIZE, y: 60*TILE_SIZE,
+  w: 24, h: 28,
+  vx: 0, vy: 0,
+  speed: 3,
+  name: 'Herói',
+  faction: 'Sentinelas',
+  cls: 'Paladino',
+  level: 1,
+  exp: 0,
+  expNext: 100,
+  hp: 100, maxHp: 100,
+  mp: 80, maxMp: 80,
+  gold: 50,
+  str: 10, agi: 8, vit: 10, int: 6,
+  physDmg: 12, magDmg: 6,
+  armor: 5, resist: 3,
+  critChance: 0.05, dodge: 0.05,
+  attackRange: 50,
+  attackSpeed: 1.0, // ataques/segundo
+  skills: [],
+  skillLevels: [1,1,1,1,1],
+  skillCooldowns: [0,0,0,0,0],
+  inventory: Array(25).fill(null),
+  equipped: { weapon:null, armor:null, ring:null, amulet:null, boots:null },
+  buffs: [],
+  stealth: false,
+  stealthTimer: 0,
+  minion: null,
+  pet: null,
+  respawnX: 60*TILE_SIZE, respawnY: 60*TILE_SIZE,
+  facingRight: true,
+  animFrame: 0,
+  animTimer: 0,
+  isAttacking: false,
+  attackTimer: 0,
+  dead: false,
+  invincible: false,
+  invincibleTimer: 0,
+  skillPoints: 0,
+  questsCompleted: [],
+  dailiesCompleted: [],
+  lastDailyReset: 0
+};
+
+// ===== DEFINIÇÃO DE CLASSES =====
+const CLASS_DEFS = {
+  'Paladino': {
+    color: '#c8c8ff', hpMult:1.3, mpMult:1.0, strMult:1.1, agiMult:0.9, vitMult:1.2,
+    skills:[
+      {name:'Golpe Sagrado', icon:'⚔️', desc:'Ataque básico com dano sagrado.', mpCost:0, cd:0, type:'attack', dmgMult:1.0},
+      {name:'Escudo Bash', icon:'🛡️', desc:'Atinge e atordoa o inimigo por 2s.', mpCost:15, cd:6, type:'stun', dmgMult:0.8, stunDur:2},
+      {name:'Luz Sagrada', icon:'✨', desc:'Cura 30% do HP máximo.', mpCost:25, cd:12, type:'heal', healPct:0.30},
+      {name:'Provocar', icon:'😤', desc:'Atrai inimigos próximos para você.', mpCost:10, cd:8, type:'taunt', radius:150},
+      {name:'Aura Divina', icon:'🌟', desc:'Aumenta armadura em 50% por 8s.', mpCost:20, cd:20, type:'buff', stat:'armor', mult:1.5, dur:8}
+    ]
+  },
+  'Ladino': {
+    color: '#88ff88', hpMult:0.9, mpMult:0.9, strMult:1.1, agiMult:1.4, vitMult:0.9,
+    skills:[
+      {name:'Ataque Rápido', icon:'🗡️', desc:'Ataque básico veloz.', mpCost:0, cd:0, type:'attack', dmgMult:1.0},
+      {name:'Golpe Pelas Costas', icon:'🔪', desc:'Dano x2.5 se em stealth.', mpCost:20, cd:5, type:'backstab', dmgMult:1.5, stealthBonus:2.5},
+      {name:'Veneno', icon:'☠️', desc:'Aplica veneno: 5 dano/s por 6s.', mpCost:15, cd:8, type:'poison', dotDmg:5, dotDur:6},
+      {name:'Furtividade', icon:'👁️', desc:'Fica invisível por 5s.', mpCost:25, cd:15, type:'stealth', dur:5},
+      {name:'Salto', icon:'💨', desc:'Salta para frente, esquivando ataques.', mpCost:10, cd:6, type:'dash', dist:120}
+    ]
+  },
+  'Charmer': {
+    color: '#ffaa88', hpMult:0.95, mpMult:1.3, strMult:0.9, agiMult:1.0, vitMult:1.0,
+    skills:[
+      {name:'Pancada', icon:'🌿', desc:'Ataque básico com cajado.', mpCost:0, cd:0, type:'attack', dmgMult:0.8},
+      {name:'Invocar Minion', icon:'🐾', desc:'Invoca um minion que luta por você.', mpCost:30, cd:20, type:'summon'},
+      {name:'Cura', icon:'💚', desc:'Cura você ou aliado em 40 HP.', mpCost:20, cd:8, type:'heal', healFlat:40},
+      {name:'Buff Aliado', icon:'⬆️', desc:'Aumenta dano do aliado em 30% por 10s.', mpCost:15, cd:12, type:'buff', stat:'physDmg', mult:1.3, dur:10},
+      {name:'Maldição', icon:'💜', desc:'Reduz armadura do inimigo em 30% por 6s.', mpCost:20, cd:10, type:'debuff', stat:'armor', mult:0.7, dur:6}
+    ]
+  },
+  'Beastmaster': {
+    color: '#ffcc44', hpMult:1.0, mpMult:1.0, strMult:1.0, agiMult:1.2, vitMult:1.0,
+    skills:[
+      {name:'Tiro', icon:'🏹', desc:'Ataque básico à distância.', mpCost:0, cd:0, type:'arrow', dmgMult:1.0, range:200},
+      {name:'Pet Lobo', icon:'🐺', desc:'Invoca lobo que ataca automaticamente.', mpCost:25, cd:25, type:'pet'},
+      {name:'Chuva de Flechas', icon:'🌧️', desc:'AoE: flechas em área (raio 100).', mpCost:30, cd:12, type:'aoe', dmgMult:0.7, radius:100},
+      {name:'Armadilha', icon:'⚙️', desc:'Coloca armadilha que prende inimigo por 3s.', mpCost:15, cd:10, type:'trap', dur:3},
+      {name:'Olho de Águia', icon:'🦅', desc:'Aumenta alcance e crítico por 8s.', mpCost:20, cd:18, type:'buff', stat:'critChance', add:0.15, dur:8}
+    ]
+  }
+};
+
+// ===== DEFINIÇÃO DE ITENS =====
+const ITEM_DEFS = [
+  // id, nome, icon, tipo, raridade, stats, valor
+  {id:1, name:'Espada de Ferro', icon:'⚔️', type:'weapon', rarity:'common', stats:{physDmg:8}, value:20},
+  {id:2, name:'Espada de Aço', icon:'⚔️', type:'weapon', rarity:'uncommon', stats:{physDmg:18, critChance:0.03}, value:80},
+  {id:3, name:'Lâmina Sombria', icon:'🗡️', type:'weapon', rarity:'rare', stats:{physDmg:28, agi:5, critChance:0.07}, value:300},
+  {id:4, name:'Cajado Arcano', icon:'🪄', type:'weapon', rarity:'uncommon', stats:{magDmg:20, int:4}, value:90},
+  {id:5, name:'Arco Élfico', icon:'🏹', type:'weapon', rarity:'rare', stats:{physDmg:22, agi:8, attackRange:50}, value:250},
+  {id:6, name:'Armadura de Couro', icon:'🥋', type:'armor', rarity:'common', stats:{armor:6, hp:20}, value:30},
+  {id:7, name:'Cota de Malha', icon:'🛡️', type:'armor', rarity:'uncommon', stats:{armor:14, vit:3, hp:40}, value:100},
+  {id:8, name:'Armadura de Placas', icon:'🛡️', type:'armor', rarity:'rare', stats:{armor:24, vit:6, hp:80}, value:350},
+  {id:9, name:'Anel de Força', icon:'💍', type:'ring', rarity:'common', stats:{str:3, physDmg:4}, value:40},
+  {id:10, name:'Anel Mágico', icon:'💍', type:'ring', rarity:'uncommon', stats:{int:5, magDmg:8, mp:20}, value:120},
+  {id:11, name:'Amuleto de Vitalidade', icon:'📿', type:'amulet', rarity:'common', stats:{vit:4, hp:30}, value:50},
+  {id:12, name:'Amuleto Sombrio', icon:'📿', type:'amulet', rarity:'rare', stats:{str:5, agi:5, critChance:0.05}, value:280},
+  {id:13, name:'Botas Velozes', icon:'👢', type:'boots', rarity:'common', stats:{agi:4, dodge:0.03}, value:35},
+  {id:14, name:'Botas de Sombra', icon:'👢', type:'boots', rarity:'rare', stats:{agi:10, dodge:0.08, speed:0.5}, value:320},
+  {id:15, name:'Poção de Vida', icon:'🧪', type:'consumable', rarity:'common', stats:{healHp:50}, value:15},
+  {id:16, name:'Poção de Mana', icon:'💧', type:'consumable', rarity:'common', stats:{healMp:40}, value:12},
+  {id:17, name:'Poção Grande de Vida', icon:'🧪', type:'consumable', rarity:'uncommon', stats:{healHp:150}, value:45},
+  {id:18, name:'Elixir de Força', icon:'⚗️', type:'consumable', rarity:'uncommon', stats:{buffStr:5, buffDur:60}, value:60},
+  {id:19, name:'Fragmento de Cristal', icon:'💎', type:'material', rarity:'uncommon', stats:{}, value:25},
+  {id:20, name:'Pele de Lobo', icon:'🐾', type:'material', rarity:'common', stats:{}, value:8},
+  {id:21, name:'Osso de Esqueleto', icon:'🦴', type:'material', rarity:'common', stats:{}, value:5},
+  {id:22, name:'Gema Rara', icon:'💠', type:'material', rarity:'rare', stats:{}, value:150},
+  {id:23, name:'Espada Épica de Arinar', icon:'⚡', type:'weapon', rarity:'epic', stats:{physDmg:45, str:8, critChance:0.12, attackSpeed:0.2}, value:1000},
+  {id:24, name:'Cajado do Caos', icon:'🔮', type:'weapon', rarity:'epic', stats:{magDmg:50, int:12, mp:60}, value:1000},
+];
+
+// ===== DEFINIÇÃO DE QUESTS =====
+const QUEST_DEFS = [
+  {id:1, name:'Primeiros Passos', npc:'Capitão Aldric', desc:'Fale com o Capitão Aldric na cidade.', type:'talk', target:'Capitão Aldric', count:1, reward:{exp:50, gold:20, item:15}},
+  {id:2, name:'Caçada de Lobos', npc:'Capitão Aldric', desc:'Mate 5 lobos nas planícies.', type:'kill', target:'Lobo', count:5, reward:{exp:150, gold:40, item:6}},
+  {id:3, name:'Coleta de Ervas', npc:'Sábia Mirela', desc:'Colete 3 Peles de Lobo.', type:'collect', target:'Pele de Lobo', itemId:20, count:3, reward:{exp:100, gold:30, item:16}},
+  {id:4, name:'Ameaça Esquelética', npc:'Sábia Mirela', desc:'Mate 8 esqueletos na floresta.', type:'kill', target:'Esqueleto', count:8, reward:{exp:250, gold:60, item:7}},
+  {id:5, name:'O Orc Invasor', npc:'General Vorn', desc:'Mate 3 Orcs Guerreiros.', type:'kill', target:'Orc Guerreiro', count:3, reward:{exp:300, gold:80, item:9}},
+  {id:6, name:'Tesouros Perdidos', npc:'Mercador Bram', desc:'Colete 2 Fragmentos de Cristal.', type:'collect', target:'Fragmento de Cristal', itemId:19, count:2, reward:{exp:200, gold:100, item:10}},
+  {id:7, name:'Defesa da Cidade', npc:'Capitão Aldric', desc:'Mate 5 Goblin Batedores.', type:'kill', target:'Goblin Batedor', count:5, reward:{exp:350, gold:90, item:11}},
+  {id:8, name:'O Dragão Menor', npc:'General Vorn', desc:'Mate 1 Dragão Menor na montanha.', type:'kill', target:'Dragão Menor', count:1, reward:{exp:500, gold:150, item:5}},
+  {id:9, name:'Missão Diária: Caçada', npc:'Guarda Theron', desc:'[DIÁRIA] Mate 10 mobs quaisquer.', type:'kill', target:'any', count:10, reward:{exp:200, gold:50, item:15}, daily:true},
+  {id:10, name:'Missão Diária: Coleta', npc:'Guarda Theron', desc:'[DIÁRIA] Colete 5 materiais quaisquer.', type:'collect', target:'any', count:5, reward:{exp:150, gold:40, item:16}, daily:true},
+  {id:11, name:'Ameaça do Deserto', npc:'Sheik Amara', desc:'Mate 5 Escorpiões do Deserto.', type:'kill', target:'Escorpião', count:5, reward:{exp:400, gold:120, item:12}},
+  {id:12, name:'Gemas do Caos', npc:'Sheik Amara', desc:'Colete 1 Gema Rara.', type:'collect', target:'Gema Rara', itemId:22, count:1, reward:{exp:600, gold:200, item:23}},
+];
+
+// ===== DEFINIÇÃO DE INIMIGOS =====
+const ENEMY_DEFS = [
+  {type:'Lobo', icon:'🐺', color:'#885522', hp:40, dmg:8, exp:20, gold:[2,6], loot:[{id:20,chance:0.6},{id:15,chance:0.1}], speed:1.8, area:[T.GRASS,T.FOREST], lvlScale:1},
+  {type:'Esqueleto', icon:'💀', color:'#ccccaa', hp:55, dmg:12, exp:30, gold:[3,8], loot:[{id:21,chance:0.7},{id:9,chance:0.08}], speed:1.4, area:[T.FOREST,T.DUNGEON], lvlScale:1},
+  {type:'Goblin Batedor', icon:'👺', color:'#448833', hp:45, dmg:10, exp:25, gold:[4,10], loot:[{id:6,chance:0.12},{id:15,chance:0.15}], speed:2.0, area:[T.GRASS,T.ROAD], lvlScale:1},
+  {type:'Orc Guerreiro', icon:'👹', color:'#336622', hp:90, dmg:18, exp:60, gold:[8,18], loot:[{id:7,chance:0.1},{id:9,chance:0.1},{id:20,chance:0.3}], speed:1.5, area:[T.GRASS,T.MOUNTAIN], lvlScale:1.5},
+  {type:'Escorpião', icon:'🦂', color:'#cc8800', hp:70, dmg:15, exp:45, gold:[6,14], loot:[{id:19,chance:0.3},{id:16,chance:0.12}], speed:1.7, area:[T.DESERT], lvlScale:1.2},
+  {type:'Dragão Menor', icon:'🐉', color:'#882200', hp:300, dmg:35, exp:200, gold:[30,60], loot:[{id:22,chance:0.5},{id:5,chance:0.15},{id:23,chance:0.03}], speed:1.2, area:[T.MOUNTAIN,T.LAVA], lvlScale:3, boss:true},
+  {type:'Golem de Gelo', icon:'🧊', color:'#88ccff', hp:150, dmg:22, exp:100, gold:[15,30], loot:[{id:19,chance:0.4},{id:8,chance:0.08}], speed:1.0, area:[T.SNOW,T.MOUNTAIN], lvlScale:2},
+  {type:'Demônio', icon:'😈', color:'#aa0044', hp:200, dmg:30, exp:150, gold:[20,45], loot:[{id:22,chance:0.3},{id:24,chance:0.04},{id:12,chance:0.1}], speed:1.6, area:[T.PVP,T.DUNGEON,T.LAVA], lvlScale:2.5},
+  {type:'Lich', icon:'🧟', color:'#6600aa', hp:400, dmg:45, exp:350, gold:[50,100], loot:[{id:23,chance:0.05},{id:24,chance:0.05},{id:22,chance:0.6}], speed:1.3, area:[T.DUNGEON], lvlScale:4, boss:true},
+];
+
+// ===== DEFINIÇÃO DE NPCs =====
+const NPC_DEFS = [
+  {name:'Capitão Aldric', icon:'👮', color:'#aaaaff', x:62, y:60, quests:[1,2,7], dialog:'Bem-vindo a Arinar, aventureiro! Temos muito trabalho pela frente.'},
+  {name:'Sábia Mirela', icon:'🧙', color:'#ffaaff', x:59, y:62, quests:[3,4], dialog:'A floresta está infestada de criaturas sombrias. Preciso da sua ajuda.'},
+  {name:'General Vorn', icon:'⚔️', color:'#ffaaaa', x:63, y:61, quests:[5,8], dialog:'A guerra das facções nunca termina. Prove seu valor no campo de batalha!'},
+  {name:'Mercador Bram', icon:'🛒', color:'#ffcc88', x:61, y:63, quests:[6], dialog:'Tenho mercadorias raras para quem traz os materiais certos.', shop:true},
+  {name:'Guarda Theron', icon:'🗡️', color:'#88aaff', x:60, y:59, quests:[9,10], dialog:'[Missões Diárias] Tarefas se renovam todo dia. Venha sempre!'},
+  {name:'Sheik Amara', icon:'🏜️', color:'#ffdd88', x:90, y:90, quests:[11,12], dialog:'O deserto de Almahad guarda segredos e perigos. Você é corajoso?'},
+];
+
+// ===== GERAÇÃO DO MAPA =====
+function generateMap() {
+  tileMap = [];
+  for(let y=0;y<MAP_H;y++) {
+    tileMap[y] = [];
+    for(let x=0;x<MAP_W;x++) {
+      tileMap[y][x] = T.GRASS; // base
+    }
+  }
+  // Cidade central (spawn)
+  fillRect(58,57,8,8,T.TOWN);
+  fillRect(59,58,6,6,T.ROAD);
+  // Estradas principais
+  for(let i=0;i<MAP_W;i++) { tileMap[60][i]=T.ROAD; }
+  for(let i=0;i<MAP_H;i++) { tileMap[i][60]=T.ROAD; }
+  // Floresta (noroeste)
+  fillRect(5,5,30,30,T.FOREST);
+  // Montanhas (nordeste)
+  fillRect(80,5,35,35,T.MOUNTAIN);
+  // Deserto (sudeste)
+  fillRect(80,80,35,35,T.DESERT);
+  // Ilha Nevada (sudoeste)
+  fillRect(5,80,30,30,T.SNOW);
+  // Zona PvP (centro-leste)
+  fillRect(75,55,10,10,T.PVP);
+  // Masmorra (centro-norte)
+  fillRect(55,10,10,10,T.DUNGEON);
+  // Lava (extremo leste)
+  fillRect(105,50,12,20,T.LAVA);
+  // Rios (água)
+  for(let i=0;i<MAP_W;i++) { tileMap[40][i]=T.WATER; tileMap[41][i]=T.WATER; }
+  for(let i=0;i<MAP_H;i++) { tileMap[i][40]=T.WATER; tileMap[i][41]=T.WATER; }
+  // Pontes sobre a água
+  tileMap[40][60]=T.ROAD; tileMap[41][60]=T.ROAD;
+  tileMap[40][61]=T.ROAD; tileMap[41][61]=T.ROAD;
+  tileMap[60][40]=T.ROAD; tileMap[60][41]=T.ROAD;
+  tileMap[61][40]=T.ROAD; tileMap[61][41]=T.ROAD;
+  // Árvores esparsas
+  for(let i=0;i<200;i++) {
+    let rx=Math.floor(Math.random()*MAP_W), ry=Math.floor(Math.random()*MAP_H);
+    if(tileMap[ry][rx]===T.GRASS) tileMap[ry][rx]=T.FOREST;
+  }
+}
+
+function fillRect(x,y,w,h,type) {
+  for(let ry=y;ry<y+h&&ry<MAP_H;ry++)
+    for(let rx=x;rx<x+w&&rx<MAP_W;rx++)
+      tileMap[ry][rx]=type;
+}
+
+function getTileAt(wx,wy) {
+  let tx=Math.floor(wx/TILE_SIZE), ty=Math.floor(wy/TILE_SIZE);
+  if(tx<0||ty<0||tx>=MAP_W||ty>=MAP_H) return T.WATER;
+  return tileMap[ty][tx];
+}
+
+function isSolid(wx,wy) {
+  let t=getTileAt(wx,wy);
+  return t===T.WATER || t===T.MOUNTAIN;
+}
+
+// ===== CÂMERA =====
+let cam = {x:0, y:0};
+function updateCamera() {
+  cam.x = player.x - canvas.width/2;
+  cam.y = player.y - canvas.height/2;
+  cam.x = Math.max(0, Math.min(WORLD_W - canvas.width, cam.x));
+  cam.y = Math.max(0, Math.min(WORLD_H - canvas.height, cam.y));
+}
+
+// ===== SPAWN DE INIMIGOS =====
+function spawnEnemies() {
+  entities = entities.filter(e=>e.type!=='enemy');
+  let count = 80 + player.level * 5;
+  for(let i=0;i<count;i++) {
+    spawnEnemy();
+  }
+}
+
+function spawnEnemy(forceDef, forceX, forceY) {
+  let def;
+  if(forceDef) { def=forceDef; }
+  else {
+    // Escolhe inimigo baseado na área do mapa
+    let eligible = ENEMY_DEFS.filter(d=>true);
+    def = eligible[Math.floor(Math.random()*eligible.length)];
+  }
+  let x = forceX !== undefined ? forceX : Math.random()*WORLD_W;
+  let y = forceY !== undefined ? forceY : Math.random()*WORLD_H;
+  // Não spawnar em cima do player ou na cidade
+  let dx=x-player.x, dy=y-player.y;
+  if(Math.sqrt(dx*dx+dy*dy)<200) return;
+  let tile=getTileAt(x,y);
+  if(tile===T.WATER||tile===T.MOUNTAIN||tile===T.TOWN) return;
+  // Escala de nível baseada na distância do centro
+  let dist=Math.sqrt((x-60*TILE_SIZE)**2+(y-60*TILE_SIZE)**2);
+  let areaLevel = Math.max(1, Math.floor(dist/400));
+  let lvl = Math.max(1, areaLevel + Math.floor(Math.random()*3) - 1);
+  let scale = 1 + (lvl-1)*0.15;
+  let e = {
+    type:'enemy', def:def, id:Math.random(),
+    x:x, y:y, w:22, h:22,
+    hp: Math.floor(def.hp * scale * def.lvlScale),
+    maxHp: Math.floor(def.hp * scale * def.lvlScale),
+    dmg: Math.floor(def.dmg * scale),
+    exp: Math.floor(def.exp * scale),
+    gold: [Math.floor(def.gold[0]*scale), Math.floor(def.gold[1]*scale)],
+    speed: def.speed,
+    level: lvl,
+    state: 'patrol', // patrol | chase | attack | dead
+    patrolTarget: {x:x+rand(-100,100), y:y+rand(-100,100)},
+    patrolTimer: rand(60,180),
+    attackTimer: 0,
+    attackCooldown: 1.5,
+    aggroRange: def.boss ? 200 : 120,
+    attackRange: def.boss ? 60 : 40,
+    stunTimer: 0,
+    poisonTimer: 0,
+    poisonDmg: 0,
+    trapTimer: 0,
+    debuffs: [],
+    facingRight: true,
+    animFrame: 0,
+    animTimer: 0,
+    loot: def.loot,
+    boss: def.boss||false,
+    faction: Math.random()<0.5?'Sentinelas':'Legião',
+    tile: tile
+  };
+  entities.push(e);
+}
+
+// ===== SPAWN DE NPCs =====
+function spawnNPCs() {
+  entities = entities.filter(e=>e.type!=='npc');
+  NPC_DEFS.forEach(def=>{
+    entities.push({
+      type:'npc', def:def, id:Math.random(),
+      x: def.x*TILE_SIZE, y: def.y*TILE_SIZE,
+      w:20, h:24
+    });
+  });
+}
+
+// ===== SPAWN DE BOTS (simulação de outros jogadores) =====
+function spawnBots() {
+  entities = entities.filter(e=>e.type!=='bot');
+  let botDefs = [
+    {name:'DragonSlayer', faction:'Legião', cls:'Paladino', color:'#ff8888'},
+    {name:'ShadowBlade', faction:'Sentinelas', cls:'Ladino', color:'#88ff88'},
+    {name:'WolfMaster', faction:'Legião', cls:'Beastmaster', color:'#ffcc44'},
+  ];
+  botDefs.forEach(b=>{
+    let x=rand(55,65)*TILE_SIZE, y=rand(55,65)*TILE_SIZE;
+    entities.push({
+      type:'bot', name:b.name, faction:b.faction, cls:b.cls, color:b.color, id:Math.random(),
+      x:x, y:y, w:20, h:24,
+      hp:120, maxHp:120, level:rand(1,5),
+      moveTimer:rand(60,180), moveDx:0, moveDy:0,
+      chatTimer:rand(200,600)
+    });
+  });
+}
+
+// ===== SISTEMA DE QUESTS =====
+let questManager = {
+  active: null, // quest ativa
+  progress: 0,
+  completed: [],
+  available: [],
+
+  startQuest(questId) {
+    let q = QUEST_DEFS.find(q=>q.id===questId);
+    if(!q) return;
+    if(this.completed.includes(questId) && !q.daily) return;
+    if(q.daily && player.dailiesCompleted.includes(questId)) {
+      showFloat('Missão diária já concluída hoje!');
+      return;
+    }
+    this.active = {...q, progress:0};
+    this.progress = 0;
+    updateQuestUI();
+    addChat(`[Missão] ${q.name} iniciada!`, 'chat-quest');
+    closeNPCDialog();
+  },
+
+  updateProgress(type, target, amount=1) {
+    if(!this.active) return;
+    let q = this.active;
+    if(q.type===type && (q.target===target||q.target==='any')) {
+      q.progress = (q.progress||0) + amount;
+      this.progress = q.progress;
+      updateQuestUI();
+      if(q.progress >= q.count) {
+        this.completeQuest();
+      }
+    }
+  },
+
+  completeQuest() {
+    let q = this.active;
+    if(!q) return;
+    addChat(`[Missão] "${q.name}" concluída!`, 'chat-quest');
+    // Recompensas
+    gainExp(q.reward.exp);
+    player.gold += q.reward.gold;
+    if(q.reward.item) addToInventory(q.reward.item);
+    showFloat(`✅ Missão Concluída!\n+${q.reward.exp} EXP  +${q.reward.gold} Ouro`);
+    if(q.daily) {
+      player.dailiesCompleted.push(q.id);
+    } else {
+      this.completed.push(q.id);
+      player.questsCompleted.push(q.id);
+    }
+    this.active = null;
+    this.progress = 0;
+    updateQuestUI();
+    updateHUD();
+    saveGame();
+  }
+};
+
+// ===== SISTEMA DE INVENTÁRIO =====
+function addToInventory(itemId, qty=1) {
+  let def = ITEM_DEFS.find(i=>i.id===itemId);
+  if(!def) return false;
+  // Empilhar consumíveis/materiais
+  if(def.type==='consumable'||def.type==='material') {
+    for(let i=0;i<player.inventory.length;i++) {
+      if(player.inventory[i]&&player.inventory[i].id===itemId) {
+        player.inventory[i].qty = (player.inventory[i].qty||1)+qty;
+        renderInventory();
+        return true;
+      }
+    }
+  }
+  // Slot vazio
+  for(let i=0;i<player.inventory.length;i++) {
+    if(!player.inventory[i]) {
+      player.inventory[i] = {id:itemId, qty:qty};
+      renderInventory();
+      return true;
+    }
+  }
+  addChat('Inventário cheio!', 'chat-system');
+  return false;
+}
+
+function removeFromInventory(itemId, qty=1) {
+  for(let i=0;i<player.inventory.length;i++) {
+    if(player.inventory[i]&&player.inventory[i].id===itemId) {
+      player.inventory[i].qty = (player.inventory[i].qty||1)-qty;
+      if(player.inventory[i].qty<=0) player.inventory[i]=null;
+      renderInventory();
+      return true;
+    }
+  }
+  return false;
+}
+
+function countItem(itemId) {
+  let total=0;
+  player.inventory.forEach(slot=>{
+    if(slot&&slot.id===itemId) total+=(slot.qty||1);
+  });
+  return total;
+}
+
+function equipItem(slotIndex) {
+  let slot = player.inventory[slotIndex];
+  if(!slot) return;
+  let def = ITEM_DEFS.find(i=>i.id===slot.id);
+  if(!def) return;
+  if(def.type==='consumable') { useConsumable(def); player.inventory[slotIndex]=null; renderInventory(); return; }
+  if(!['weapon','armor','ring','amulet','boots'].includes(def.type)) return;
+  // Desequipar atual
+  let prev = player.equipped[def.type];
+  if(prev) {
+    addToInventory(prev.id);
+    removeEquipStats(ITEM_DEFS.find(i=>i.id===prev.id));
+  }
+  player.equipped[def.type] = {id:def.id};
+  applyEquipStats(def);
+  player.inventory[slotIndex] = null;
+  renderInventory();
+  renderEquipSlots();
+  renderStats();
+  addChat(`Equipou: ${def.name}`, 'chat-loot');
+}
+
+function unequipSlot(slotName) {
+  let eq = player.equipped[slotName];
+  if(!eq) return;
+  let def = ITEM_DEFS.find(i=>i.id===eq.id);
+  if(addToInventory(eq.id)) {
+    removeEquipStats(def);
+    player.equipped[slotName]=null;
+    renderEquipSlots();
+    renderStats();
+  }
+}
+
+function applyEquipStats(def) {
+  if(!def||!def.stats) return;
+  let s=def.stats;
+  if(s.physDmg) player.physDmg+=s.physDmg;
+  if(s.magDmg) player.magDmg+=s.magDmg;
+  if(s.armor) player.armor+=s.armor;
+  if(s.resist) player.resist+=s.resist;
+  if(s.str) player.str+=s.str;
+  if(s.agi) player.agi+=s.agi;
+  if(s.vit) { player.vit+=s.vit; player.maxHp+=s.vit*5; player.hp=Math.min(player.hp,player.maxHp); }
+  if(s.int) { player.int+=s.int; player.maxMp+=s.int*3; player.mp=Math.min(player.mp,player.maxMp); }
+  if(s.hp) { player.maxHp+=s.hp; player.hp=Math.min(player.hp,player.maxHp); }
+  if(s.mp) { player.maxMp+=s.mp; player.mp=Math.min(player.mp,player.maxMp); }
+  if(s.critChance) player.critChance+=s.critChance;
+  if(s.dodge) player.dodge+=s.dodge;
+  if(s.attackRange) player.attackRange+=s.attackRange;
+  if(s.attackSpeed) player.attackSpeed+=s.attackSpeed;
+  if(s.speed) player.speed+=s.speed;
+  updateHUD();
+}
+
+function removeEquipStats(def) {
+  if(!def||!def.stats) return;
+  let s=def.stats;
+  if(s.physDmg) player.physDmg-=s.physDmg;
+  if(s.magDmg) player.magDmg-=s.magDmg;
+  if(s.armor) player.armor-=s.armor;
+  if(s.resist) player.resist-=s.resist;
+  if(s.str) player.str-=s.str;
+  if(s.agi) player.agi-=s.agi;
+  if(s.vit) { player.vit-=s.vit; player.maxHp-=s.vit*5; player.hp=Math.min(player.hp,player.maxHp); }
+  if(s.int) { player.int-=s.int; player.maxMp-=s.int*3; player.mp=Math.min(player.mp,player.maxMp); }
+  if(s.hp) { player.maxHp-=s.hp; player.hp=Math.min(player.hp,player.maxHp); }
+  if(s.mp) { player.maxMp-=s.mp; player.mp=Math.min(player.mp,player.maxMp); }
+  if(s.critChance) player.critChance-=s.critChance;
+  if(s.dodge) player.dodge-=s.dodge;
+  if(s.attackRange) player.attackRange-=s.attackRange;
+  if(s.attackSpeed) player.attackSpeed-=s.attackSpeed;
+  if(s.speed) player.speed-=s.speed;
+  updateHUD();
+}
+
+function useConsumable(def) {
+  let s=def.stats;
+  if(s.healHp) { player.hp=Math.min(player.maxHp,player.hp+s.healHp); addChat(`Usou ${def.name}: +${s.healHp} HP`, 'chat-system'); }
+  if(s.healMp) { player.mp=Math.min(player.maxMp,player.mp+s.healMp); addChat(`Usou ${def.name}: +${s.healMp} MP`, 'chat-system'); }
+  if(s.buffStr) {
+    player.str+=s.buffStr; player.physDmg+=s.buffStr*2;
+    setTimeout(()=>{ player.str-=s.buffStr; player.physDmg-=s.buffStr*2; }, (s.buffDur||60)*1000);
+    addChat(`Elixir ativo: +${s.buffStr} STR por ${s.buffDur}s`, 'chat-system');
+  }
+  updateHUD();
+}
+
+// ===== SISTEMA DE COMBATE =====
+function getPlayerDamage(skillIdx) {
+  let sk = player.skills[skillIdx];
+  let base = player.physDmg + player.str*1.5;
+  let mult = sk ? sk.dmgMult||1.0 : 1.0;
+  let isCrit = Math.random() < player.critChance;
+  if(isCrit) mult *= 2;
+  // Stealth backstab bonus
+  if(player.stealth && sk && sk.type==='backstab') mult *= sk.stealthBonus||2.5;
+  let dmg = Math.floor(base * mult);
+  return {dmg, isCrit};
+}
+
+function attackEnemy(enemy, skillIdx=0) {
+  if(enemy.hp<=0) return;
+  let sk = player.skills[skillIdx];
+  // Verificar alcance
+  let dx=enemy.x-player.x, dy=enemy.y-player.y;
+  let dist=Math.sqrt(dx*dx+dy*dy);
+  let range = (sk&&sk.range) ? sk.range : player.attackRange;
+  if(dist>range+20) return;
+  // Cálculo de dano
+  let {dmg, isCrit} = getPlayerDamage(skillIdx);
+  // Redução por armadura
+  let armor = enemy.def.boss ? enemy.hp/enemy.maxHp*20 : 5;
+  let finalDmg = Math.max(1, dmg - armor);
+  enemy.hp -= finalDmg;
+  // Efeitos especiais de skills
+  if(sk) {
+    if(sk.type==='stun') { enemy.stunTimer=(sk.stunDur||2)*60; }
+    if(sk.type==='poison') { enemy.poisonTimer=(sk.dotDur||6)*60; enemy.poisonDmg=sk.dotDmg||5; }
+    if(sk.type==='backstab' && player.stealth) { player.stealth=false; player.stealthTimer=0; }
+    if(sk.type==='debuff') {
+      let orig = enemy[sk.stat];
+      enemy[sk.stat] = Math.floor(orig*(sk.mult||0.7));
+      enemy.debuffs.push({stat:sk.stat, orig:orig, timer:(sk.dur||6)*60});
+    }
+  }
+  // Texto flutuante
+  addFloatingText(enemy.x, enemy.y, isCrit?`CRÍTICO! ${finalDmg}`:`-${finalDmg}`, isCrit?'#ffff00':'#ff4444');
+  // Partícula de impacto
+  spawnParticles(enemy.x, enemy.y, isCrit?8:4, '#ff4444');
+  // Som de ataque
+  playSound('attack');
+  // Verificar morte
+  if(enemy.hp<=0) {
+    killEnemy(enemy);
+  } else {
+    enemy.state='chase';
+  }
+  player.isAttacking=true;
+  player.attackTimer=15;
+  // Sair do stealth ao atacar (exceto backstab)
+  if(player.stealth && (!sk||sk.type!=='backstab')) {
+    player.stealth=false;
+    player.stealthTimer=0;
+  }
+}
+
+function killEnemy(enemy) {
+  enemy.hp=0;
+  enemy.state='dead';
+  let goldAmt = rand(enemy.gold[0], enemy.gold[1]);
+  player.gold += goldAmt;
+  gainExp(enemy.exp);
+  addChat(`Matou ${enemy.def.type} (Nv.${enemy.level}) — +${enemy.exp} EXP, +${goldAmt} Ouro`, 'chat-loot');
+  // Loot drop
+  enemy.loot.forEach(l=>{
+    if(Math.random()<l.chance) {
+      lootDrops.push({x:enemy.x+rand(-15,15), y:enemy.y+rand(-15,15), id:l.id, timer:600});
+      let d=ITEM_DEFS.find(i=>i.id===l.id);
+      if(d) addChat(`[Loot] ${d.icon} ${d.name} caiu!`, 'chat-loot');
+    }
+  });
+  // Partículas de morte
+  spawnParticles(enemy.x, enemy.y, 12, enemy.def.color||'#ff8800');
+  // Atualizar quests
+  questManager.updateProgress('kill', enemy.def.type);
+  questManager.updateProgress('kill', 'any');
+  // Fação
+  if(enemy.faction !== player.faction) {
+    factionPoints[player.faction==='Sentinelas'?'sentinelas':'legiao'] = Math.min(100, (factionPoints[player.faction==='Sentinelas'?'sentinelas':'legiao']||50)+2);
+    updateFactionBar();
+  }
+  // Respawn após delay
+  setTimeout(()=>{
+    let idx=entities.indexOf(enemy);
+    if(idx>-1) entities.splice(idx,1);
+    spawnEnemy(enemy.def);
+  }, 8000);
+  updateHUD();
+}
+
+function gainExp(amount) {
+  if(eventActive) amount = Math.floor(amount*1.5); // bônus de evento
+  player.exp += amount;
+  while(player.exp >= player.expNext) {
+    player.exp -= player.expNext;
+    levelUp();
+  }
+  updateHUD();
+}
+
+function levelUp() {
+  player.level++;
+  player.expNext = Math.floor(100 * Math.pow(1.25, player.level-1));
+  // Aumentar stats
+  player.maxHp += 15 + player.vit*2;
+  player.maxMp += 8 + player.int;
+  player.hp = player.maxHp;
+  player.mp = player.maxMp;
+  player.physDmg += 2 + Math.floor(player.str*0.3);
+  player.magDmg += 1 + Math.floor(player.int*0.3);
+  player.armor += 1;
+  player.skillPoints++;
+  skillPoints++;
+  addChat(`🎉 LEVEL UP! Você é agora nível ${player.level}!`, 'chat-level');
+  showFloat(`⬆️ LEVEL UP!\nNível ${player.level}`);
+  playSound('levelup');
+  spawnParticles(player.x, player.y, 20, '#c8a800');
+  updateHUD();
+  updateSkillTree();
+  saveGame();
+}
+
+// ===== SKILLS DO PLAYER =====
+function useSkill(idx) {
+  if(gameState!=='playing') return;
+  if(player.dead) return;
+  if(idx===0) {
+    // Auto-ataque: atacar alvo mais próximo
+    let target = getNearestEnemy(player.attackRange+30);
+    if(target) attackEnemy(target, 0);
+    return;
+  }
+  let sk = player.skills[idx];
+  if(!sk) return;
+  if(player.skillCooldowns[idx]>0) { showFloat('Habilidade em recarga!'); return; }
+  if(player.mp < sk.mpCost) { showFloat('MP insuficiente!'); return; }
+  player.mp -= sk.mpCost;
+  player.skillCooldowns[idx] = sk.cd * 60; // frames
+  // Executar skill
+  switch(sk.type) {
+    case 'attack':
+    case 'backstab':
+    case 'arrow': {
+      let target = getNearestEnemy((sk.range||player.attackRange)+30);
+      if(target) attackEnemy(target, idx);
+      else showFloat('Nenhum inimigo no alcance!');
+      break;
+    }
+    case 'stun': {
+      let target = getNearestEnemy(player.attackRange+30);
+      if(target) attackEnemy(target, idx);
+      else showFloat('Nenhum inimigo no alcance!');
+      break;
+    }
+    case 'heal': {
+      let heal = sk.healFlat || Math.floor(player.maxHp * (sk.healPct||0.3));
+      player.hp = Math.min(player.maxHp, player.hp+heal);
+      addFloatingText(player.x, player.y-20, `+${heal} HP`, '#00ff88');
+      spawnParticles(player.x, player.y, 8, '#00ff88');
+      playSound('heal');
+      break;
+    }
+    case 'stealth': {
+      player.stealth=true;
+      player.stealthTimer=sk.dur*60;
+      addChat('Entrou em Furtividade!', 'chat-system');
+      break;
+    }
+    case 'dash': {
+      let dx=player.facingRight?1:-1;
+      player.x=clamp(player.x+dx*sk.dist,0,WORLD_W-player.w);
+      spawnParticles(player.x, player.y, 6, '#88ff88');
+      break;
+    }
+    case 'taunt': {
+      entities.forEach(e=>{
+        if(e.type==='enemy') {
+          let dx=e.x-player.x, dy=e.y-player.y;
+          if(Math.sqrt(dx*dx+dy*dy)<sk.radius) e.state='chase';
+        }
+      });
+      addChat('Provocou inimigos próximos!', 'chat-system');
+      spawnParticles(player.x, player.y, 10, '#ffaa00');
+      break;
+    }
+    case 'aoe': {
+      let hit=0;
+      entities.forEach(e=>{
+        if(e.type==='enemy'&&e.hp>0) {
+          let dx=e.x-player.x, dy=e.y-player.y;
+          if(Math.sqrt(dx*dx+dy*dy)<sk.radius) {
+            let {dmg}=getPlayerDamage(idx);
+            e.hp-=Math.max(1,dmg);
+            addFloatingText(e.x,e.y,`-${Math.max(1,dmg)}`,'#ff8800');
+            if(e.hp<=0) killEnemy(e);
+            hit++;
+          }
+        }
+      });
+      spawnParticles(player.x, player.y, 15, '#ff8800');
+      addChat(`Chuva de Flechas atingiu ${hit} inimigos!`, 'chat-system');
+      break;
+    }
+    case 'summon': {
+      if(player.minion) { addChat('Você já tem um minion!', 'chat-system'); player.mp+=sk.mpCost; player.skillCooldowns[idx]=0; return; }
+      player.minion = {
+        x:player.x+40, y:player.y, w:18, h:22,
+        hp:80+player.level*10, maxHp:80+player.level*10,
+        dmg:10+player.level*2, speed:2.2,
+        attackTimer:0, attackCooldown:1.5,
+        target:null, type:'minion'
+      };
+      entities.push(player.minion);
+      addChat('Minion invocado!', 'chat-system');
+      spawnParticles(player.x+40, player.y, 10, '#ffaaff');
+      break;
+    }
+    case 'pet': {
+      if(player.pet) { addChat('Você já tem um pet!', 'chat-system'); player.mp+=sk.mpCost; player.skillCooldowns[idx]=0; return; }
+      player.pet = {
+        x:player.x-40, y:player.y, w:18, h:18,
+        hp:60+player.level*8, maxHp:60+player.level*8,
+        dmg:8+player.level*1.5, speed:2.5,
+        attackTimer:0, attackCooldown:1.2,
+        target:null, type:'pet'
+      };
+      entities.push(player.pet);
+      addChat('Lobo invocado!', 'chat-system');
+      spawnParticles(player.x-40, player.y, 8, '#ffcc44');
+      break;
+    }
+    case 'buff': {
+      let orig = player[sk.stat];
+      if(sk.mult) player[sk.stat]=Math.floor(orig*sk.mult);
+      if(sk.add) player[sk.stat]+=sk.add;
+      addChat(`Buff ativo: ${sk.name} por ${sk.dur}s!`, 'chat-system');
+      spawnParticles(player.x, player.y, 10, '#c8a800');
+      setTimeout(()=>{
+        if(sk.mult) player[sk.stat]=orig;
+        if(sk.add) player[sk.stat]-=sk.add;
+      }, sk.dur*1000);
+      break;
+    }
+    case 'trap': {
+      let tx=player.x+(player.facingRight?60:-60), ty=player.y;
+      entities.push({type:'trap', x:tx, y:ty, w:16, h:16, dur:sk.dur*60, timer:sk.dur*60});
+      addChat('Armadilha colocada!', 'chat-system');
+      break;
+    }
+    case 'debuff': {
+      let target=getNearestEnemy(player.attackRange+50);
+      if(target) {
+        let orig=target[sk.stat];
+        target[sk.stat]=Math.floor(orig*(sk.mult||0.7));
+        target.debuffs.push({stat:sk.stat, orig:orig, timer:(sk.dur||6)*60});
+        addChat(`Maldição aplicada em ${target.def.type}!`, 'chat-system');
+        spawnParticles(target.x, target.y, 8, '#aa00ff');
+      }
+      break;
+    }
+    case 'poison': {
+      let target=getNearestEnemy(player.attackRange+30);
+      if(target) {
+        target.poisonTimer=(sk.dotDur||6)*60;
+        target.poisonDmg=sk.dotDmg||5;
+        addChat(`Veneno aplicado em ${target.def.type}!`, 'chat-system');
+        spawnParticles(target.x, target.y, 6, '#00cc00');
+      }
+      break;
+    }
+  }
+  updateHUD();
+  updateSkillCooldownUI();
+}
+
+function getNearestEnemy(range) {
+  let best=null, bestDist=Infinity;
+  entities.forEach(e=>{
+    if(e.type!=='enemy'||e.hp<=0||e.state==='dead') return;
+    let dx=e.x-player.x, dy=e.y-player.y;
+    let d=Math.sqrt(dx*dx+dy*dy);
+    if(d<range&&d<bestDist) { best=e; bestDist=d; }
+  });
+  return best;
+}
+
+// ===== ATUALIZAÇÃO DE ENTIDADES =====
+function updateEntities(dt) {
+  entities.forEach(e=>{
+    if(e.type==='enemy') updateEnemy(e, dt);
+    else if(e.type==='bot') updateBot(e, dt);
+    else if(e.type==='minion') updateMinion(e, dt);
+    else if(e.type==='pet') updatePet(e, dt);
+    else if(e.type==='trap') updateTrap(e, dt);
+  });
+}
+
+function updateEnemy(e, dt) {
+  if(e.state==='dead') return;
+  // Stun
+  if(e.stunTimer>0) { e.stunTimer--; return; }
+  // Trap
+  if(e.trapTimer>0) { e.trapTimer--; return; }
+  // Poison
+  if(e.poisonTimer>0) {
+    e.poisonTimer--;
+    if(e.poisonTimer%60===0) {
+      e.hp-=e.poisonDmg;
+      addFloatingText(e.x,e.y,`-${e.poisonDmg} ☠️`,'#00cc00');
+      if(e.hp<=0) killEnemy(e);
+    }
+  }
+  // Debuffs
+  e.debuffs = e.debuffs.filter(d=>{ d.timer--; if(d.timer<=0){e[d.stat]=d.orig;return false;} return true; });
+  // Animação
+  e.animTimer++;
+  if(e.animTimer>10) { e.animFrame=(e.animFrame+1)%2; e.animTimer=0; }
+  // IA
+  let dx=player.x-e.x, dy=player.y-e.y;
+  let distToPlayer=Math.sqrt(dx*dx+dy*dy);
+  // Aggro
+  if(distToPlayer<e.aggroRange && !player.stealth) e.state='chase';
+  if(distToPlayer>e.aggroRange*2) e.state='patrol';
+  if(e.state==='chase'||e.state==='attack') {
+    if(distToPlayer>e.attackRange) {
+      // Mover em direção ao player
+      let speed=e.speed;
+      let nx=dx/distToPlayer, ny=dy/distToPlayer;
+      let nx2=e.x+nx*speed, ny2=e.y+ny*speed;
+      if(!isSolid(nx2+e.w/2,e.y+e.h/2)&&!isSolid(nx2+e.w/2,e.y)&&!isSolid(nx2+e.w/2,e.y+e.h)) e.x=nx2;
+      if(!isSolid(e.x+e.w/2,ny2+e.h/2)&&!isSolid(e.x,ny2+e.h/2)&&!isSolid(e.x+e.w,ny2+e.h/2)) e.y=ny2;
+      e.facingRight=dx>0;
+    } else {
+      e.state='attack';
+      e.attackTimer++;
+      if(e.attackTimer>=e.attackCooldown*60) {
+        e.attackTimer=0;
+        // Atacar player
+        if(!player.dead&&!player.invincible) {
+          let dodge=Math.random()<player.dodge;
+          if(dodge) {
+            addFloatingText(player.x,player.y,'ESQUIVOU!','#88ff88');
+          } else {
+            let dmg=Math.max(1,e.dmg-player.armor);
+            player.hp-=dmg;
+            addFloatingText(player.x,player.y,`-${dmg}`,'#ff4444');
+            spawnParticles(player.x,player.y,4,'#ff0000');
+            if(player.hp<=0) playerDeath();
+            updateHUD();
+          }
+        }
+      }
+    }
+  } else {
+    // Patrulha
+    e.patrolTimer--;
+    if(e.patrolTimer<=0) {
+      e.patrolTarget={x:e.x+rand(-150,150),y:e.y+rand(-150,150)};
+      e.patrolTimer=rand(60,180);
+    }
+    let pdx=e.patrolTarget.x-e.x, pdy=e.patrolTarget.y-e.y;
+    let pd=Math.sqrt(pdx*pdx+pdy*pdy);
+    if(pd>5) {
+      let nx=pdx/pd*e.speed*0.6, ny=pdy/pd*e.speed*0.6;
+      if(!isSolid(e.x+nx+e.w/2,e.y+e.h/2)) e.x+=nx;
+      if(!isSolid(e.x+e.w/2,e.y+ny+e.h/2)) e.y+=ny;
+      e.facingRight=pdx>0;
+    }
+  }
+  e.x=clamp(e.x,0,WORLD_W-e.w);
+  e.y=clamp(e.y,0,WORLD_H-e.h);
+}
+
+function updateBot(e, dt) {
+  e.moveTimer--;
+  if(e.moveTimer<=0) {
+    e.moveTimer=rand(60,180);
+    e.moveDx=rand(-2,2)*0.8;
+    e.moveDy=rand(-2,2)*0.8;
+  }
+  e.x=clamp(e.x+e.moveDx,0,WORLD_W-e.w);
+  e.y=clamp(e.y+e.moveDy,0,WORLD_H-e.h);
+  e.chatTimer--;
+  if(e.chatTimer<=0) {
+    e.chatTimer=rand(400,1200);
+    let msgs=['Alguém quer grupo?','Vendendo itens raros!','Cuidado com os orcs!','Boa sorte na masmorra!','Quem quer fazer quest?'];
+    addChat(`[${e.name}]: ${msgs[rand(0,msgs.length-1)]}`, 'chat-system');
+  }
+}
+
+function updateMinion(e, dt) {
+  if(e.hp<=0) { player.minion=null; let idx=entities.indexOf(e); if(idx>-1)entities.splice(idx,1); return; }
+  // Seguir player
+  let dx=player.x-e.x, dy=player.y-e.y;
+  let dist=Math.sqrt(dx*dx+dy*dy);
+  if(dist>80) { e.x+=dx/dist*e.speed; e.y+=dy/dist*e.speed; }
+  // Atacar inimigo mais próximo
+  let target=null, bestDist=Infinity;
+  entities.forEach(en=>{
+    if(en.type==='enemy'&&en.hp>0) {
+      let d=Math.sqrt((en.x-e.x)**2+(en.y-e.y)**2);
+      if(d<150&&d<bestDist){target=en;bestDist=d;}
+    }
+  });
+  if(target) {
+    let tdx=target.x-e.x, tdy=target.y-e.y;
+    let td=Math.sqrt(tdx*tdx+tdy*tdy);
+    if(td>40) { e.x+=tdx/td*e.speed; e.y+=tdy/td*e.speed; }
+    else {
+      e.attackTimer++;
+      if(e.attackTimer>=e.attackCooldown*60) {
+        e.attackTimer=0;
+        target.hp-=e.dmg;
+        addFloatingText(target.x,target.y,`-${e.dmg}`,'#ffaaff');
+        if(target.hp<=0) killEnemy(target);
+      }
+    }
+  }
+}
+
+function updatePet(e, dt) {
+  if(e.hp<=0) { player.pet=null; let idx=entities.indexOf(e); if(idx>-1)entities.splice(idx,1); return; }
+  let dx=player.x-e.x, dy=player.y-e.y;
+  let dist=Math.sqrt(dx*dx+dy*dy);
+  if(dist>100) { e.x+=dx/dist*e.speed; e.y+=dy/dist*e.speed; }
+  let target=null, bestDist=Infinity;
+  entities.forEach(en=>{
+    if(en.type==='enemy'&&en.hp>0) {
+      let d=Math.sqrt((en.x-e.x)**2+(en.y-e.y)**2);
+      if(d<120&&d<bestDist){target=en;bestDist=d;}
+    }
+  });
+  if(target) {
+    let tdx=target.x-e.x, tdy=target.y-e.y;
+    let td=Math.sqrt(tdx*tdx+tdy*tdy);
+    if(td>35) { e.x+=tdx/td*e.speed; e.y+=tdy/td*e.speed; }
+    else {
+      e.attackTimer++;
+      if(e.attackTimer>=e.attackCooldown*60) {
+        e.attackTimer=0;
+        target.hp-=Math.floor(e.dmg);
+        addFloatingText(target.x,target.y,`-${Math.floor(e.dmg)}`,'#ffcc44');
+        if(target.hp<=0) killEnemy(target);
+      }
+    }
+  }
+}
+
+function updateTrap(e, dt) {
+  e.timer--;
+  if(e.timer<=0) { let idx=entities.indexOf(e); if(idx>-1)entities.splice(idx,1); return; }
+  entities.forEach(en=>{
+    if(en.type==='enemy'&&en.hp>0) {
+      let dx=en.x-e.x, dy=en.y-e.y;
+      if(Math.sqrt(dx*dx+dy*dy)<24) {
+        en.trapTimer=e.dur||180;
+        addFloatingText(en.x,en.y,'PRESO!','#ffcc00');
+        let idx=entities.indexOf(e); if(idx>-1)entities.splice(idx,1);
+      }
+    }
+  });
+}
+
+// ===== MOVIMENTAÇÃO DO PLAYER =====
+function updatePlayer(dt) {
+  if(player.dead) return;
+  let moving=false;
+  let dx=0, dy=0;
+  if(keys['ArrowLeft']||keys['a']||keys['A']) { dx=-1; player.facingRight=false; moving=true; }
+  if(keys['ArrowRight']||keys['d']||keys['D']) { dx=1; player.facingRight=true; moving=true; }
+  if(keys['ArrowUp']||keys['w']||keys['W']) { dy=-1; moving=true; }
+  if(keys['ArrowDown']||keys['s']||keys['S']) { dy=1; moving=true; }
+  if(dx!==0&&dy!==0) { dx*=0.707; dy*=0.707; }
+  let spd = player.speed + player.agi*0.1;
+  let nx=player.x+dx*spd, ny=player.y+dy*spd;
+  // Colisão
+  let hw=player.w/2, hh=player.h/2;
+  if(!isSolid(nx+hw,player.y+hh)&&!isSolid(nx+hw,player.y)&&!isSolid(nx+hw,player.y+player.h)) player.x=nx;
+  if(!isSolid(player.x+hw,ny+hh)&&!isSolid(player.x,ny+hh)&&!isSolid(player.x+player.w,ny+hh)) player.y=ny;
+  player.x=clamp(player.x,0,WORLD_W-player.w);
+  player.y=clamp(player.y,0,WORLD_H-player.h);
+  // Animação
+  if(moving) {
+    player.animTimer++;
+    if(player.animTimer>8) { player.animFrame=(player.animFrame+1)%4; player.animTimer=0; }
+  } else { player.animFrame=0; }
+  // Ataque timer
+  if(player.attackTimer>0) { player.attackTimer--; if(player.attackTimer===0) player.isAttacking=false; }
+  // Stealth timer
+  if(player.stealth) { player.stealthTimer--; if(player.stealthTimer<=0) { player.stealth=false; addChat('Saiu da Furtividade.','chat-system'); } }
+  // Invincible timer
+  if(player.invincible) { player.invincibleTimer--; if(player.invincibleTimer<=0) player.invincible=false; }
+  // Cooldowns
+  for(let i=0;i<5;i++) { if(player.skillCooldowns[i]>0) player.skillCooldowns[i]--; }
+  // Regeneração lenta
+  if(gameTime%180===0) {
+    player.hp=Math.min(player.maxHp,player.hp+Math.floor(player.vit*0.5+1));
+    player.mp=Math.min(player.maxMp,player.mp+Math.floor(player.int*0.3+1));
+    updateHUD();
+  }
+  // Auto-ataque
+  autoAttackTimer++;
+  if(autoAttackTimer>=Math.floor(60/player.attackSpeed)) {
+    autoAttackTimer=0;
+    let t=getNearestEnemy(player.attackRange+10);
+    if(t&&autoAttackTarget===t) attackEnemy(t,0);
+  }
+  // Pegar loot no chão
+  lootDrops = lootDrops.filter(l=>{
+    l.timer--;
+    let dx=l.x-player.x, dy=l.y-player.y;
+    if(Math.sqrt(dx*dx+dy*dy)<30) {
+      if(addToInventory(l.id)) {
+        let d=ITEM_DEFS.find(i=>i.id===l.id);
+        addChat(`Pegou: ${d?d.name:'Item'}`, 'chat-loot');
+        questManager.updateProgress('collect', d?d.name:'any');
+        questManager.updateProgress('collect', 'any');
+        return false;
+      }
+    }
+    return l.timer>0;
+  });
+  // Zona PvP
+  let tile=getTileAt(player.x+player.w/2,player.y+player.h/2);
+  if(tile===T.PVP) {
+    // Bots atacam player na zona PvP
+    entities.forEach(bot=>{
+      if(bot.type==='bot'&&bot.faction!==player.faction) {
+        let dx=bot.x-player.x, dy=bot.y-player.y;
+        if(Math.sqrt(dx*dx+dy*dy)<200) {
+          // Mover bot para player
+          let d=Math.sqrt(dx*dx+dy*dy);
+          bot.x-=dx/d*1.5; bot.y-=dy/d*1.5;
+        }
+      }
+    });
+  }
+  // MP regen
+  if(gameTime%120===0) {
+    player.mp=Math.min(player.maxMp,player.mp+2);
+    updateHUD();
+  }
+  updateSkillCooldownUI();
+}
+
+// ===== MORTE DO PLAYER =====
+function playerDeath() {
+  if(player.dead) return;
+  player.dead=true;
+  player.hp=0;
+  addChat('Você foi derrotado!', 'chat-pvp');
+  playSound('death');
+  spawnParticles(player.x,player.y,20,'#ff0000');
+  setTimeout(()=>{
+    document.getElementById('gameOverScreen').classList.remove('hidden');
+    gameState='gameover';
+  }, 1500);
+}
+
+function respawnPlayer() {
+  // Penalidade: -5% EXP
+  let penalty=Math.floor(player.exp*0.05);
+  player.exp=Math.max(0,player.exp-penalty);
+  player.hp=player.maxHp;
+  player.mp=player.maxMp;
+  player.x=player.respawnX;
+  player.y=player.respawnY;
+  player.dead=false;
+  player.invincible=true;
+  player.invincibleTimer=180;
+  player.stealth=false;
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  gameState='playing';
+  addChat(`Ressuscitou! (Penalidade: -${penalty} EXP)`, 'chat-system');
+  updateHUD();
+}
+
+// ===== PARTÍCULAS =====
+function spawnParticles(x,y,count,color) {
+  for(let i=0;i<count;i++) {
+    particles.push({
+      x:x, y:y,
+      vx:rand(-3,3)*0.8, vy:rand(-3,3)*0.8,
+      life:rand(20,40), maxLife:40,
+      color:color, size:rand(2,5)
+    });
+  }
+}
+
+function updateParticles() {
+  particles=particles.filter(p=>{
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.1; p.life--;
+    return p.life>0;
+  });
+}
+
+// ===== TEXTOS FLUTUANTES =====
+function addFloatingText(x,y,text,color='#ffffff') {
+  floatingTexts.push({x,y,text,color,life:60,maxLife:60,vy:-1.2});
+}
+
+function updateFloatingTexts() {
+  floatingTexts=floatingTexts.filter(t=>{
+    t.y+=t.vy; t.life--;
+    return t.life>0;
+  });
+}
+
+// ===== RENDERIZAÇÃO =====
+function render() {
+  if(gameState!=='playing') return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();
+  ctx.translate(-cam.x,-cam.y);
+  renderTiles();
+  renderLoot();
+  renderEntities();
+  renderPlayer();
+  renderParticles();
+  renderFloatingTexts();
+  ctx.restore();
+  renderMinimap();
+}
+
+function renderTiles() {
+  let startX=Math.floor(cam.x/TILE_SIZE), startY=Math.floor(cam.y/TILE_SIZE);
+  let endX=Math.ceil((cam.x+canvas.width)/TILE_SIZE)+1;
+  let endY=Math.ceil((cam.y+canvas.height)/TILE_SIZE)+1;
+  startX=Math.max(0,startX); startY=Math.max(0,startY);
+  endX=Math.min(MAP_W,endX); endY=Math.min(MAP_H,endY);
+  for(let ty=startY;ty<endY;ty++) {
+    for(let tx=startX;tx<endX;tx++) {
+      let t=tileMap[ty][tx];
+      let wx=tx*TILE_SIZE, wy=ty*TILE_SIZE;
+      ctx.fillStyle=TILE_COLORS[t]||'#333';
+      ctx.fillRect(wx,wy,TILE_SIZE,TILE_SIZE);
+      // Detalhes
+      if(t===T.GRASS&&(tx+ty)%7===0) { ctx.fillStyle='rgba(0,80,0,0.3)'; ctx.fillRect(wx+4,wy+4,8,8); }
+      if(t===T.FOREST) { ctx.fillStyle='rgba(0,60,0,0.5)'; ctx.beginPath(); ctx.arc(wx+16,wy+10,10,0,Math.PI*2); ctx.fill(); }
+      if(t===T.WATER) {
+        ctx.fillStyle='rgba(100,180,255,0.2)';
+        ctx.fillRect(wx,wy,TILE_SIZE,TILE_SIZE);
+        if((tx+ty+Math.floor(gameTime/30))%5===0) { ctx.fillStyle='rgba(255,255,255,0.15)'; ctx.fillRect(wx+2,wy+14,28,3); }
+      }
+      if(t===T.MOUNTAIN) { ctx.fillStyle='rgba(100,100,100,0.6)'; ctx.beginPath(); ctx.moveTo(wx+16,wy+2); ctx.lineTo(wx+28,wy+30); ctx.lineTo(wx+4,wy+30); ctx.closePath(); ctx.fill(); }
+      if(t===T.SNOW) { ctx.fillStyle='rgba(255,255,255,0.4)'; ctx.fillRect(wx+2,wy+2,12,12); }
+      if(t===T.DESERT) { if((tx*3+ty*2)%9===0){ ctx.fillStyle='rgba(180,140,0,0.4)'; ctx.beginPath(); ctx.arc(wx+16,wy+16,5,0,Math.PI*2); ctx.fill(); } }
+      if(t===T.TOWN) { ctx.fillStyle='rgba(180,140,80,0.4)'; ctx.fillRect(wx+2,wy+2,28,28); }
+      if(t===T.ROAD) { ctx.fillStyle='rgba(100,80,40,0.3)'; ctx.fillRect(wx+4,wy+4,24,24); }
+      if(t===T.PVP) { ctx.fillStyle='rgba(200,0,0,0.2)'; ctx.fillRect(wx,wy,TILE_SIZE,TILE_SIZE); if((tx+ty)%4===0){ctx.fillStyle='rgba(255,0,0,0.3)';ctx.fillRect(wx,wy,TILE_SIZE,TILE_SIZE);} }
+      if(t===T.DUNGEON) { ctx.fillStyle='rgba(60,0,80,0.5)'; ctx.fillRect(wx,wy,TILE_SIZE,TILE_SIZE); }
+      if(t===T.LAVA) { ctx.fillStyle=`rgba(255,${80+Math.sin(gameTime*0.05+tx)*40},0,0.5)`; ctx.fillRect(wx,wy,TILE_SIZE,TILE_SIZE); }
+      // Borda sutil
+      ctx.strokeStyle='rgba(0,0,0,0.1)';
+      ctx.strokeRect(wx,wy,TILE_SIZE,TILE_SIZE);
+    }
+  }
+}
+
+function renderLoot() {
+  lootDrops.forEach(l=>{
+    let d=ITEM_DEFS.find(i=>i.id===l.id);
+    let pulse=Math.sin(gameTime*0.1)*3;
+    ctx.save();
+    ctx.shadowColor='#c8a800';
+    ctx.shadowBlur=8+pulse;
+    ctx.font='18px serif';
+    ctx.textAlign='center';
+    ctx.fillText(d?d.icon:'📦', l.x, l.y);
+    ctx.restore();
+  });
+}
+
+function renderEntities() {
+  entities.forEach(e=>{
+    if(e.type==='enemy') renderEnemy(e);
+    else if(e.type==='npc') renderNPC(e);
+    else if(e.type==='bot') renderBot(e);
+    else if(e.type==='minion') renderMinion(e);
+    else if(e.type==='pet') renderPet(e);
+    else if(e.type==='trap') renderTrap(e);
+  });
+}
+
+function renderEnemy(e) {
+  if(e.state==='dead') return;
+  let px=e.x, py=e.y;
+  // Sombra
+  ctx.fillStyle='rgba(0,0,0,0.3)';
+  ctx.beginPath(); ctx.ellipse(px+e.w/2,py+e.h+2,e.w/2,4,0,0,Math.PI*2); ctx.fill();
+  // Corpo
+  ctx.save();
+  if(!e.facingRight) { ctx.translate(px+e.w,py); ctx.scale(-1,1); px=0; py=0; }
+  else { ctx.translate(px,py); px=0; py=0; }
+  // Animação de caminhar
+  let bob = e.state!=='patrol' ? Math.sin(e.animFrame*Math.PI)*2 : Math.sin(e.animFrame*Math.PI)*1;
+  ctx.fillStyle=e.def.color||'#885522';
+  ctx.fillRect(px+2,py+bob,e.w-4,e.h-4);
+  // Ícone
+  ctx.font=`${e.boss?20:16}px serif`;
+  ctx.textAlign='center';
+  ctx.fillText(e.def.icon||'👾', px+e.w/2, py+e.h/2+bob+6);
+  ctx.restore();
+  // Barra de HP
+  let bw=e.w+10, bx=e.x-5, by=e.y-12;
+  ctx.fillStyle='#300'; ctx.fillRect(bx,by,bw,5);
+  ctx.fillStyle=e.boss?'#ff8800':'#cc0000';
+  ctx.fillRect(bx,by,Math.floor(bw*(e.hp/e.maxHp)),5);
+  // Nível
+  ctx.fillStyle='#fff'; ctx.font='9px Courier New'; ctx.textAlign='center';
+  ctx.fillText(`Nv.${e.level}`,e.x+e.w/2,e.y-14);
+  // Stun/Poison indicator
+  if(e.stunTimer>0) { ctx.fillStyle='#ffff00'; ctx.font='12px serif'; ctx.fillText('⭐',e.x+e.w/2,e.y-22); }
+  if(e.poisonTimer>0) { ctx.fillStyle='#00cc00'; ctx.font='12px serif'; ctx.fillText('☠️',e.x+e.w/2+12,e.y-22); }
+}
+
+function renderNPC(e) {
+  let px=e.x, py=e.y;
+  ctx.fillStyle='rgba(0,0,0,0.3)';
+  ctx.beginPath(); ctx.ellipse(px+e.w/2,py+e.h+2,e.w/2,4,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=e.def.color||'#aaaaff';
+  ctx.fillRect(px+2,py,e.w-4,e.h-2);
+  ctx.font='18px serif'; ctx.textAlign='center';
+  ctx.fillText(e.def.icon||'🧑',px+e.w/2,py+e.h/2+6);
+  // Nome
+  ctx.fillStyle='#c8a800'; ctx.font='bold 9px Courier New'; ctx.textAlign='center';
+  ctx.fillText(e.def.name,px+e.w/2,py-4);
+  // Indicador de quest
+  let hasQuest=e.def.quests&&e.def.quests.some(qid=>!questManager.completed.includes(qid)&&!player.questsCompleted.includes(qid));
+  if(hasQuest) {
+    ctx.fillStyle='#ffff00'; ctx.font='14px serif';
+    ctx.fillText('❗',px+e.w/2,py-14);
+  }
+}
+
+function renderBot(e) {
+  ctx.fillStyle=e.color||'#88ff88';
+  ctx.fillRect(e.x+2,e.y,e.w-4,e.h-2);
+  ctx.fillStyle='#fff'; ctx.font='bold 8px Courier New'; ctx.textAlign='center';
+  ctx.fillText(e.name,e.x+e.w/2,e.y-4);
+  ctx.fillStyle='#ddd'; ctx.font='9px serif'; ctx.textAlign='center';
+  ctx.fillText('🧑',e.x+e.w/2,e.y+e.h/2+4);
+}
+
+function renderMinion(e) {
+  ctx.fillStyle='#cc88ff';
+  ctx.fillRect(e.x+2,e.y,e.w-4,e.h-2);
+  ctx.font='14px serif'; ctx.textAlign='center';
+  ctx.fillText('🐾',e.x+e.w/2,e.y+e.h/2+5);
+  // HP
+  ctx.fillStyle='#300'; ctx.fillRect(e.x-2,e.y-8,e.w+4,4);
+  ctx.fillStyle='#aa00ff'; ctx.fillRect(e.x-2,e.y-8,Math.floor((e.w+4)*(e.hp/e.maxHp)),4);
+}
+
+function renderPet(e) {
+  ctx.fillStyle='#ffcc44';
+  ctx.fillRect(e.x+2,e.y+4,e.w-4,e.h-6);
+  ctx.font='14px serif'; ctx.textAlign='center';
+  ctx.fillText('🐺',e.x+e.w/2,e.y+e.h/2+5);
+  ctx.fillStyle='#300'; ctx.fillRect(e.x-2,e.y-4,e.w+4,4);
+  ctx.fillStyle='#cc8800'; ctx.fillRect(e.x-2,e.y-4,Math.floor((e.w+4)*(e.hp/e.maxHp)),4);
+}
+
+function renderTrap(e) {
+  ctx.fillStyle='rgba(255,200,0,0.6)';
+  ctx.fillRect(e.x,e.y,e.w,e.h);
+  ctx.font='12px serif'; ctx.textAlign='center';
+  ctx.fillText('⚙️',e.x+e.w/2,e.y+e.h/2+4);
+}
+
+function renderPlayer() {
+  let px=player.x, py=player.y;
+  // Sombra
+  ctx.fillStyle='rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(px+player.w/2,py+player.h+2,player.w/2,5,0,0,Math.PI*2); ctx.fill();
+  // Stealth
+  if(player.stealth) ctx.globalAlpha=0.4;
+  ctx.save();
+  if(!player.facingRight) { ctx.translate(px+player.w,py); ctx.scale(-1,1); px=0; py=0; }
+  else { ctx.translate(px,py); px=0; py=0; }
+  // Animação de caminhar
+  let bob=Math.sin(player.animFrame*Math.PI/2)*2;
+  // Corpo
+  let clsDef=CLASS_DEFS[player.cls]||CLASS_DEFS['Paladino'];
+  ctx.fillStyle=clsDef.color||'#c8c8ff';
+  ctx.fillRect(px+3,py+8+bob,player.w-6,player.h-10);
+  // Cabeça
+  ctx.fillStyle='#f5c5a0';
+  ctx.fillRect(px+5,py+bob,player.w-10,10);
+  // Arma
+  if(player.cls==='Paladino') { ctx.fillStyle='#aaa'; ctx.fillRect(px+player.w-2,py+10+bob,4,14); }
+  else if(player.cls==='Ladino') { ctx.fillStyle='#888'; ctx.fillRect(px+player.w-2,py+12+bob,3,10); }
+  else if(player.cls==='Beastmaster') { ctx.fillStyle='#8b4513'; ctx.fillRect(px+player.w,py+8+bob,2,16); }
+  else { ctx.fillStyle='#8b4513'; ctx.fillRect(px+player.w-1,py+6+bob,3,18); }
+  // Escudo (Paladino)
+  if(player.cls==='Paladino') { ctx.fillStyle='#4444cc'; ctx.fillRect(px-3,py+10+bob,5,12); }
+  // Pernas animadas
+  if(player.animFrame%4<2) { ctx.fillStyle='#555'; ctx.fillRect(px+4,py+player.h-6+bob,5,6); ctx.fillRect(px+player.w-9,py+player.h-8+bob,5,6); }
+  else { ctx.fillStyle='#555'; ctx.fillRect(px+4,py+player.h-8+bob,5,6); ctx.fillRect(px+player.w-9,py+player.h-6+bob,5,6); }
+  // Ataque flash
+  if(player.isAttacking) {
+    ctx.fillStyle='rgba(255,200,0,0.5)';
+    ctx.beginPath(); ctx.arc(px+player.w+10,py+player.h/2,12,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+  ctx.globalAlpha=1.0;
+  // Nome do player
+  ctx.fillStyle='#c8a800'; ctx.font='bold 9px Courier New'; ctx.textAlign='center';
+  ctx.fillText(player.name,player.x+player.w/2,player.y-6);
+  // Nível
+  ctx.fillStyle='#88aaff'; ctx.font='8px Courier New';
+  ctx.fillText(`Nv.${player.level}`,player.x+player.w/2,player.y-15);
+  // Invincible flash
+  if(player.invincible&&Math.floor(gameTime/5)%2===0) {
+    ctx.strokeStyle='#ffffff'; ctx.lineWidth=2;
+    ctx.strokeRect(player.x,player.y,player.w,player.h);
+  }
+}
+
+function renderParticles() {
+  particles.forEach(p=>{
+    ctx.globalAlpha=p.life/p.maxLife;
+    ctx.fillStyle=p.color;
+    ctx.fillRect(p.x-p.size/2,p.y-p.size/2,p.size,p.size);
+  });
+  ctx.globalAlpha=1.0;
+}
+
+function renderFloatingTexts() {
+  floatingTexts.forEach(t=>{
+    ctx.globalAlpha=t.life/t.maxLife;
+    ctx.fillStyle=t.color;
+    ctx.font='bold 13px Courier New';
+    ctx.textAlign='center';
+    ctx.fillText(t.text,t.x,t.y);
+  });
+  ctx.globalAlpha=1.0;
+}
+
+function renderMinimap() {
+  let mc=minimapCtx;
+  mc.clearRect(0,0,130,130);
+  mc.fillStyle='#111';
+  mc.fillRect(0,0,130,130);
+  let scaleX=130/WORLD_W, scaleY=130/WORLD_H;
+  // Tiles
+  for(let ty=0;ty<MAP_H;ty+=2) {
+    for(let tx=0;tx<MAP_W;tx+=2) {
+      let t=tileMap[ty][tx];
+      mc.fillStyle=TILE_COLORS[t]||'#333';
+      mc.fillRect(tx*TILE_SIZE*scaleX,ty*TILE_SIZE*scaleY,2,2);
+    }
+  }
+  // Inimigos
+  mc.fillStyle='#ff4444';
+  entities.forEach(e=>{
+    if(e.type==='enemy'&&e.hp>0) mc.fillRect(e.x*scaleX-1,e.y*scaleY-1,2,2);
+  });
+  // Bots
+  mc.fillStyle='#88ff88';
+  entities.forEach(e=>{
+    if(e.type==='bot') mc.fillRect(e.x*scaleX-1,e.y*scaleY-1,2,2);
+  });
+  // NPCs
+  mc.fillStyle='#c8a800';
+  entities.forEach(e=>{
+    if(e.type==='npc') mc.fillRect(e.x*scaleX-1,e.y*scaleY-1,3,3);
+  });
+  // Player
+  mc.fillStyle='#ffffff';
+  mc.fillRect(player.x*scaleX-2,player.y*scaleY-2,5,5);
+  // Câmera
+  mc.strokeStyle='rgba(255,255,255,0.3)';
+  mc.strokeRect(cam.x*scaleX,cam.y*scaleY,canvas.width*scaleX,canvas.height*scaleY);
+}
+
+// ===== HUD =====
+function updateHUD() {
+  document.getElementById('barHp').style.width=(player.hp/player.maxHp*100)+'%';
+  document.getElementById('barHpTxt').textContent=`${Math.ceil(player.hp)}/${player.maxHp}`;
+  document.getElementById('barMp').style.width=(player.mp/player.maxMp*100)+'%';
+  document.getElementById('barMpTxt').textContent=`${Math.ceil(player.mp)}/${player.maxMp}`;
+  document.getElementById('barXp').style.width=(player.exp/player.expNext*100)+'%';
+  document.getElementById('barXpTxt').textContent=`${player.exp}/${player.expNext}`;
+  document.getElementById('hudLevel').textContent=player.level;
+  document.getElementById('hudGold').textContent=player.gold;
+  document.getElementById('hudClass').textContent=player.cls;
+  document.getElementById('hudFaction').textContent=player.faction;
+}
+
+function updateQuestUI() {
+  let q=questManager.active;
+  if(q) {
+    document.getElementById('questText').textContent=q.name;
+    document.getElementById('questProgress').textContent=`${q.desc} (${q.progress||0}/${q.count})`;
+  } else {
+    document.getElementById('questText').textContent='Nenhuma';
+    document.getElementById('questProgress').textContent='';
+  }
+}
+
+function updateFactionBar() {
+  let total=factionPoints.sentinelas+factionPoints.legiao;
+  let pctS=factionPoints.sentinelas/total*100;
+  let pctL=factionPoints.legiao/total*100;
+  document.getElementById('factionBarFill').style.width=pctS+'%';
+  document.getElementById('factionBarFill2').style.width=pctL+'%';
+  document.getElementById('fbLeft').textContent=`Sentinelas: ${factionPoints.sentinelas}`;
+  document.getElementById('fbRight').textContent=`Legião: ${factionPoints.legiao}`;
+}
+
+function updateSkillCooldownUI() {
+  for(let i=0;i<5;i++) {
+    let cd=document.getElementById(`cd${i}`);
+    if(cd) {
+      let frames=player.skillCooldowns[i];
+      if(frames>0) {
+        cd.classList.remove('hidden');
+        cd.textContent=Math.ceil(frames/60)+'s';
+      } else {
+        cd.classList.add('hidden');
+      }
+    }
+  }
+}
+
+function setupSkillBar() {
+  let cls=CLASS_DEFS[player.cls];
+  if(!cls) return;
+  player.skills=cls.skills;
+  for(let i=1;i<=4;i++) {
+    let sk=cls.skills[i];
+    if(sk) {
+      let el=document.getElementById(`sk${i}icon`);
+      if(el) el.textContent=sk.icon;
+      let slot=document.getElementById(`sk${i}`);
+      if(slot) slot.title=`${sk.name} (MP:${sk.mpCost}, CD:${sk.cd}s) — ${sk.desc}`;
+    }
+  }
+}
+
+// ===== INVENTÁRIO UI =====
+function renderInventory() {
+  let grid=document.getElementById('inventoryGrid');
+  grid.innerHTML='';
+  for(let i=0;i<25;i++) {
+    let slot=document.createElement('div');
+    slot.className='inv-slot';
+    let item=player.inventory[i];
+    if(item) {
+      let def=ITEM_DEFS.find(d=>d.id===item.id);
+      if(def) {
+        slot.innerHTML=`${def.icon}${item.qty>1?`<span class="item-qty">${item.qty}</span>`:''}`;
+        slot.title=def.name;
+        slot.addEventListener('click',()=>equipItem(i));
+        slot.addEventListener('mouseenter',(ev)=>showItemTooltip(def,ev));
+        slot.addEventListener('mouseleave',()=>hideItemTooltip());
+      }
+    }
+    grid.appendChild(slot);
+  }
+  renderEquipSlots();
+  renderStats();
+}
+
+function renderEquipSlots() {
+  ['weapon','armor','ring','amulet','boots'].forEach(slot=>{
+    let el=document.getElementById(`eq-${slot}`);
+    if(!el) return;
+    let eq=player.equipped[slot];
+    if(eq) {
+      let def=ITEM_DEFS.find(d=>d.id===eq.id);
+      el.innerHTML=def?`${def.icon}<br>${def.name.substring(0,8)}`:'';
+      el.classList.add('has-item');
+    } else {
+      let labels={weapon:'⚔<br>Arma',armor:'🛡<br>Armad.',ring:'💍<br>Anel',amulet:'📿<br>Amul.',boots:'👢<br>Botas'};
+      el.innerHTML=labels[slot]||slot;
+      el.classList.remove('has-item');
+    }
+  });
+}
+
+function renderStats() {
+  let s=document.getElementById('statsPanel');
+  if(!s) return;
+  s.innerHTML=`
+    HP: <span>${Math.ceil(player.hp)}/${player.maxHp}</span><br>
+    MP: <span>${Math.ceil(player.mp)}/${player.maxMp}</span><br>
+    Dano Fís.: <span>${player.physDmg}</span><br>
+    Dano Mág.: <span>${player.magDmg}</span><br>
+    Armadura: <span>${player.armor}</span><br>
+    STR: <span>${player.str}</span> | AGI: <span>${player.agi}</span><br>
+    VIT: <span>${player.vit}</span> | INT: <span>${player.int}</span><br>
+    Crítico: <span>${Math.floor(player.critChance*100)}%</span><br>
+    Esquiva: <span>${Math.floor(player.dodge*100)}%</span><br>
+    Velocidade Atq: <span>${player.attackSpeed.toFixed(1)}/s</span>
+  `;
+}
+
+function showItemTooltip(def, ev) {
+  let t=document.getElementById('itemTooltip');
+  let rarityClass={'common':'rarity-common','uncommon':'rarity-uncommon','rare':'rarity-rare','epic':'rarity-epic'}[def.rarity]||'rarity-common';
+  let rarityName={'common':'Comum','uncommon':'Incomum','rare':'Raro','epic':'Épico'}[def.rarity]||'Comum';
+  let statsHtml='';
+  if(def.stats) Object.entries(def.stats).forEach(([k,v])=>{
+    let names={physDmg:'Dano Físico',magDmg:'Dano Mágico',armor:'Armadura',str:'FOR',agi:'AGI',vit:'VIT',int:'INT',hp:'HP',mp:'MP',critChance:'Crítico',dodge:'Esquiva',attackRange:'Alcance',attackSpeed:'Vel. Ataque',speed:'Velocidade',healHp:'Cura HP',healMp:'Cura MP'};
+    let n=names[k]||k;
+    let val=k==='critChance'||k==='dodge'?`+${Math.floor(v*100)}%`:`+${v}`;
+    statsHtml+=`<div style="color:#88ff88">${n}: ${val}</div>`;
+  });
+  t.innerHTML=`<h4>${def.icon} ${def.name}</h4><div class="item-rarity ${rarityClass}">${rarityName}</div>${statsHtml}<div style="color:#888;margin-top:4px;">Valor: ${def.value} Ouro</div><div style="color:#aaa;font-size:0.85em;">Clique para equipar/usar</div>`;
+  t.style.display='block';
+  t.style.left=(ev.clientX+12)+'px';
+  t.style.top=(ev.clientY-10)+'px';
+}
+
+function hideItemTooltip() {
+  document.getElementById('itemTooltip').style.display='none';
+}
+
+function toggleInventory() {
+  let p=document.getElementById('inventoryPanel');
+  if(p.style.display==='block') { p.style.display='none'; }
+  else { p.style.display='block'; renderInventory(); }
+}
+
+// ===== SKILL TREE UI =====
+function updateSkillTree() {
+  let c=document.getElementById('skillTreeContent');
+  if(!c) return;
+  let cls=CLASS_DEFS[player.cls];
+  if(!cls) return;
+  c.innerHTML='';
+  cls.skills.forEach((sk,i)=>{
+    let lvl=player.skillLevels[i]||1;
+    let div=document.createElement('div');
+    div.className='skill-tree-item';
+    div.innerHTML=`
+      <div class="sk-icon">${sk.icon}</div>
+      <div class="skill-tree-info">
+        <h4>${sk.name}</h4>
+        <p>${sk.desc}</p>
+        <div class="sk-level">Nível ${lvl} | MP: ${sk.mpCost} | CD: ${sk.cd}s</div>
+      </div>
+      <button class="upgrade-btn" onclick="upgradeSkill(${i})" ${player.skillPoints<=0?'disabled':''}>
+        Melhorar (1 ponto)
+      </button>
+    `;
+    c.appendChild(div);
+  });
+  document.getElementById('skillPoints').textContent=player.skillPoints;
+}
+
+function upgradeSkill(idx) {
+  if(player.skillPoints<=0) return;
+  player.skillPoints--;
+  player.skillLevels[idx]=(player.skillLevels[idx]||1)+1;
+  // Melhorar skill
+  let sk=player.skills[idx];
+  if(sk) {
+    if(sk.dmgMult) sk.dmgMult+=0.1;
+    if(sk.healPct) sk.healPct+=0.05;
+    if(sk.healFlat) sk.healFlat+=10;
+    if(sk.cd>0) sk.cd=Math.max(1,sk.cd-0.5);
+    if(sk.mpCost>0) sk.mpCost=Math.max(0,sk.mpCost-2);
+  }
+  addChat(`Habilidade "${sk.name}" melhorada para nível ${player.skillLevels[idx]}!`, 'chat-system');
+  updateSkillTree();
+  saveGame();
+}
+
+function toggleSkillTree() {
+  let p=document.getElementById('skillTreePanel');
+  if(p.style.display==='block') { p.style.display='none'; }
+  else { p.style.display='block'; updateSkillTree(); }
+}
+
+// ===== MAPA MUNDIAL =====
+function toggleWorldMap() {
+  let p=document.getElementById('worldMapPanel');
+  if(p.style.display==='block') { p.style.display='none'; }
+  else {
+    p.style.display='block';
+    renderWorldMap();
+    document.getElementById('mapCoords').textContent=
+      `${Math.floor(player.x/TILE_SIZE)}, ${Math.floor(player.y/TILE_SIZE)} — ${TILE_NAMES[getTileAt(player.x,player.y)]||'?'}`;
+  }
+}
+
+function renderWorldMap() {
+  let wmc=document.getElementById('worldMapCanvas');
+  let wmctx=wmc.getContext('2d');
+  let sw=500/MAP_W, sh=400/MAP_H;
+  for(let ty=0;ty<MAP_H;ty++) {
+    for(let tx=0;tx<MAP_W;tx++) {
+      let t=tileMap[ty][tx];
+      wmctx.fillStyle=TILE_COLORS[t]||'#333';
+      wmctx.fillRect(tx*sw,ty*sh,sw+0.5,sh+0.5);
+    }
+  }
+  // Regiões com labels
+  let regions=[
+    {name:'Arinar',x:60,y:60,color:'#c8a800'},
+    {name:'Floresta',x:20,y:20,color:'#44aa44'},
+    {name:'Montanhas',x:97,y:22,color:'#aaaaaa'},
+    {name:'Deserto',x:97,y:97,color:'#ddaa44'},
+    {name:'Neve',x:20,y:97,color:'#aaddff'},
+    {name:'PvP',x:80,y:60,color:'#ff4444'},
+    {name:'Masmorra',x:60,y:15,color:'#aa44ff'},
+    {name:'Lava',x:111,y:60,color:'#ff6600'},
+  ];
+  regions.forEach(r=>{
+    wmctx.fillStyle=r.color;
+    wmctx.font='bold 9px Courier New';
+    wmctx.textAlign='center';
+    wmctx.fillText(r.name,r.x*sw,r.y*sh);
+  });
+  // Player
+  wmctx.fillStyle='#ffffff';
+  wmctx.beginPath();
+  wmctx.arc(player.x/WORLD_W*500,player.y/WORLD_H*400,4,0,Math.PI*2);
+  wmctx.fill();
+  wmctx.strokeStyle='#c8a800'; wmctx.lineWidth=1.5;
+  wmctx.stroke();
+  // NPCs
+  wmctx.fillStyle='#c8a800';
+  entities.forEach(e=>{
+    if(e.type==='npc') {
+      wmctx.beginPath();
+      wmctx.arc(e.x/WORLD_W*500,e.y/WORLD_H*400,3,0,Math.PI*2);
+      wmctx.fill();
+    }
+  });
+}
+
+// ===== CHAT =====
+function addChat(msg, cls='chat-system') {
+  let box=document.getElementById('chatMessages');
+  let p=document.createElement('p');
+  p.className=cls;
+  p.textContent=msg;
+  box.appendChild(p);
+  while(box.children.length>30) box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+
+// ===== NOTIFICAÇÃO FLUTUANTE =====
+let floatTimeout=null;
+function showFloat(msg) {
+  let el=document.getElementById('floatNotif');
+  el.innerHTML=msg.replace(/\n/g,'<br>');
+  el.style.opacity='1';
+  if(floatTimeout) clearTimeout(floatTimeout);
+  floatTimeout=setTimeout(()=>{ el.style.opacity='0'; },2500);
+}
+
+// ===== DIÁLOGO NPC =====
+function openNPCDialog(npc) {
+  currentNPC=npc;
+  npcDialogOpen=true;
+  document.getElementById('npcName').textContent=`${npc.def.icon} ${npc.def.name}`;
+  document.getElementById('npcText').textContent=npc.def.dialog;
+  let opts=document.getElementById('npcOptions');
+  opts.innerHTML='';
+  // Quests disponíveis
+  if(npc.def.quests) {
+    npc.def.quests.forEach(qid=>{
+      let q=QUEST_DEFS.find(q=>q.id===qid);
+      if(!q) return;
+      let isDone=player.questsCompleted.includes(qid);
+      let isDaily=q.daily&&player.dailiesCompleted.includes(qid);
+      let isActive=questManager.active&&questManager.active.id===qid;
+      if(isDone&&!q.daily) return;
+      let btn=document.createElement('button');
+      btn.className='dialog-opt';
+      if(isActive) {
+        // Verificar se pode entregar
+        if(questManager.active.progress>=questManager.active.count) {
+          btn.textContent=`✅ Entregar: "${q.name}"`;
+          btn.onclick=()=>{ questManager.completeQuest(); closeNPCDialog(); };
+        } else {
+          btn.textContent=`📋 Em andamento: "${q.name}" (${questManager.active.progress||0}/${q.count})`;
+          btn.onclick=()=>closeNPCDialog();
+        }
+      } else {
+        btn.textContent=`${isDaily?'🔄':'❗'} Missão: "${q.name}" — Recomp: ${q.reward.exp} EXP, ${q.reward.gold} Ouro`;
+        btn.onclick=()=>{ questManager.startQuest(qid); closeNPCDialog(); };
+      }
+      opts.appendChild(btn);
+    });
+  }
+  // Loja
+  if(npc.def.shop) {
+    let btn=document.createElement('button');
+    btn.className='dialog-opt';
+    btn.textContent='🛒 Comprar itens (Loja)';
+    btn.onclick=()=>{ openShop(); closeNPCDialog(); };
+    opts.appendChild(btn);
+  }
+  // Fechar
+  let closeBtn=document.createElement('button');
+  closeBtn.className='dialog-opt';
+  closeBtn.textContent='← Sair';
+  closeBtn.onclick=()=>closeNPCDialog();
+  opts.appendChild(closeBtn);
+  document.getElementById('npcDialog').style.display='block';
+}
+
+function closeNPCDialog() {
+  document.getElementById('npcDialog').style.display='none';
+  npcDialogOpen=false;
+  currentNPC=null;
+}
+
+// ===== LOJA SIMPLES =====
+function openShop() {
+  let shopItems=[15,16,17,18,1,6,9,11,13];
+  let msg='=== LOJA DE BRAM ===\n';
+  shopItems.forEach(id=>{
+    let d=ITEM_DEFS.find(i=>i.id===id);
+    if(d) msg+=`${d.icon} ${d.name} — ${d.value} Ouro\n`;
+  });
+  // Simples: abrir inventário e mostrar mensagem
+  addChat('Loja: Compre itens com ouro. (Clique nos itens do inventário para usar)', 'chat-quest');
+  shopItems.forEach(id=>{
+    let d=ITEM_DEFS.find(i=>i.id===id);
+    if(d&&player.gold>=d.value) {
+      // Auto-compra poções se HP/MP baixo
+      if(id===15&&player.hp<player.maxHp*0.5) { player.gold-=d.value; addToInventory(id); addChat(`Comprou: ${d.name}`, 'chat-loot'); }
+      if(id===16&&player.mp<player.maxMp*0.5) { player.gold-=d.value; addToInventory(id); addChat(`Comprou: ${d.name}`, 'chat-loot'); }
+    }
+  });
+  updateHUD();
+  toggleInventory();
+}
+
+// ===== TUTORIAL =====
+const TUTORIAL_STEPS = [
+  'Bem-vindo a <strong>Arinar Online</strong>! Um mundo de dark fantasy te aguarda.',
+  'Use <strong>WASD</strong> ou as <strong>setas</strong> para mover seu personagem pelo mapa.',
+  '<strong>Clique</strong> em um inimigo para atacá-lo. Use as teclas <strong>1-5</strong> para ativar habilidades.',
+  'Mate mobs para ganhar <strong>EXP e Ouro</strong>. Suba de nível para ficar mais forte!',
+  'Fale com os <strong>NPCs</strong> (ícone ❗) para pegar missões e ganhar recompensas.',
+  'Pressione <strong>I</strong> para abrir o inventário, <strong>K</strong> para habilidades, <strong>M</strong> para o mapa.',
+  'Itens caem no chão ao matar inimigos — <strong>passe por cima</strong> para coletá-los automaticamente.',
+  'Boa sorte, aventureiro! Que Arinar seja misericordiosa com você. ⚔️'
+];
+
+function showTutorial() {
+  tutorialStep=0;
+  tutorialActive=true;
+  showTutorialStep();
+  document.getElementById('tutorialBox').style.display='block';
+}
+
+function showTutorialStep() {
+  document.getElementById('tutText').innerHTML=TUTORIAL_STEPS[tutorialStep];
+}
+
+function advanceTutorial() {
+  if(!tutorialActive) return;
+  tutorialStep++;
+  if(tutorialStep>=TUTORIAL_STEPS.length) {
+    tutorialActive=false;
+    document.getElementById('tutorialBox').style.display='none';
+  } else {
+    showTutorialStep();
+  }
+}
+
+// ===== EVENTO SAZONAL =====
+function startEvent() {
+  eventActive=true;
+  eventTimer=3600*60; // 1 hora de jogo
+  document.getElementById('eventBanner').style.display='block';
+  document.getElementById('eventName').textContent='Galope da Ira';
+  addChat('🎉 EVENTO: Galope da Ira ativo! EXP +50% por 1 hora!', 'chat-level');
+}
+
+// ===== SOM (Web Audio API) =====
+let audioCtx=null;
+function initAudio() {
+  try { audioCtx=new(window.AudioContext||window.webkitAudioContext)(); } catch(e){}
+}
+
+function playSound(type) {
+  if(!audioCtx) return;
+  try {
+    let osc=audioCtx.createOscillator();
+    let gain=audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    switch(type) {
+      case 'attack': osc.frequency.value=300; osc.type='square'; gain.gain.setValueAtTime(0.08,audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.1); osc.start(); osc.stop(audioCtx.currentTime+0.1); break;
+      case 'levelup': osc.frequency.value=523; osc.type='sine'; gain.gain.setValueAtTime(0.15,audioCtx.currentTime); osc.frequency.setValueAtTime(659,audioCtx.currentTime+0.1); osc.frequency.setValueAtTime(784,audioCtx.currentTime+0.2); gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.5); osc.start(); osc.stop(audioCtx.currentTime+0.5); break;
+      case 'heal': osc.frequency.value=440; osc.type='sine'; gain.gain.setValueAtTime(0.1,audioCtx.currentTime); osc.frequency.setValueAtTime(550,audioCtx.currentTime+0.1); gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.3); osc.start(); osc.stop(audioCtx.currentTime+0.3); break;
+      case 'death': osc.frequency.value=200; osc.type='sawtooth'; gain.gain.setValueAtTime(0.15,audioCtx.currentTime); osc.frequency.exponentialRampToValueAtTime(50,audioCtx.currentTime+0.8); gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.8); osc.start(); osc.stop(audioCtx.currentTime+0.8); break;
+      case 'loot': osc.frequency.value=880; osc.type='sine'; gain.gain.setValueAtTime(0.08,audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.15); osc.start(); osc.stop(audioCtx.currentTime+0.15); break;
+    }
+  } catch(e){}
+}
+
+// ===== SAVE / LOAD =====
+function saveGame() {
+  try {
+    let data={
+      player:{
+        x:player.x, y:player.y, name:player.name, faction:player.faction, cls:player.cls,
+        level:player.level, exp:player.exp, expNext:player.expNext,
+        hp:player.hp, maxHp:player.maxHp, mp:player.mp, maxMp:player.maxMp,
+        gold:player.gold, str:player.str, agi:player.agi, vit:player.vit, int:player.int,
+        physDmg:player.physDmg, magDmg:player.magDmg, armor:player.armor, resist:player.resist,
+        critChance:player.critChance, dodge:player.dodge, attackRange:player.attackRange,
+        attackSpeed:player.attackSpeed, speed:player.speed,
+        inventory:player.inventory, equipped:player.equipped,
+        skillLevels:player.skillLevels, skillPoints:player.skillPoints,
+        questsCompleted:player.questsCompleted, dailiesCompleted:player.dailiesCompleted,
+        lastDailyReset:player.lastDailyReset
+      },
+      questManager:{ completed:questManager.completed, active:questManager.active },
+      factionPoints:factionPoints,
+      savedAt:Date.now()
+    };
+    localStorage.setItem('arinar_save', JSON.stringify(data));
+  } catch(e){ console.warn('Erro ao salvar:', e); }
+}
+
+function loadGame() {
+  try {
+    let raw=localStorage.getItem('arinar_save');
+    if(!raw) { showFloat('Nenhum save encontrado!'); return; }
+    let data=JSON.parse(raw);
+    let p=data.player;
+    Object.assign(player, p);
+    questManager.completed=data.questManager.completed||[];
+    questManager.active=data.questManager.active||null;
+    factionPoints=data.factionPoints||{sentinelas:50,legiao:50};
+    // Verificar reset diário
+    let now=Date.now();
+    let lastReset=p.lastDailyReset||0;
+    let dayMs=86400000;
+    if(now-lastReset>dayMs) {
+      player.dailiesCompleted=[];
+      player.lastDailyReset=now;
+      addChat('Missões diárias resetadas!', 'chat-quest');
+    }
+    initGame();
+    addChat(`Jogo carregado! Bem-vindo de volta, ${player.name}!`, 'chat-system');
+    showFloat(`Bem-vindo de volta!\n${player.name} — Nível ${player.level}`);
+  } catch(e){ showFloat('Erro ao carregar save!'); console.warn(e); }
+}
+
+// ===== INICIALIZAÇÃO DO JOGO =====
+function showTitle() {
+  document.getElementById('titleScreen').classList.remove('hidden');
+  document.getElementById('charScreen').classList.add('hidden');
+  document.getElementById('hud').classList.add('hidden');
+  gameState='title';
+}
+
+function showCharScreen() {
+  document.getElementById('titleScreen').classList.add('hidden');
+  document.getElementById('charScreen').classList.remove('hidden');
+  gameState='char';
+}
+
+let selectedFaction='Sentinelas';
+let selectedClass='Paladino';
+
+function selectFaction(f) {
+  selectedFaction=f;
+  document.getElementById('fc-sentinels').classList.toggle('selected',f==='Sentinelas');
+  document.getElementById('fc-legion').classList.toggle('selected',f==='Legião');
+}
+
+function selectClass(c) {
+  selectedClass=c;
+  ['Paladino','Ladino','Charmer','Beastmaster'].forEach(cl=>{
+    let id='cc-'+cl.toLowerCase().replace('é','e').replace('ã','a');
+    let el=document.getElementById(id);
+    if(el) el.classList.toggle('selected',cl===c);
+  });
+}
+
+function startGame() {
+  let name=document.getElementById('nameInput').value.trim();
+  if(!name) { showFloat('Digite um nome para seu personagem!'); return; }
+  // Configurar player
+  player.name=name;
+  player.faction=selectedFaction;
+  player.cls=selectedClass;
+  let cls=CLASS_DEFS[selectedClass];
+  if(cls) {
+    player.maxHp=Math.floor(100*cls.hpMult);
+    player.hp=player.maxHp;
+    player.maxMp=Math.floor(80*cls.mpMult);
+    player.mp=player.maxMp;
+    player.str=Math.floor(10*cls.strMult);
+    player.agi=Math.floor(8*cls.agiMult);
+    player.vit=Math.floor(10*cls.vitMult);
+    player.physDmg=10+player.str;
+    player.magDmg=5+player.int;
+  }
+  // Item inicial
+  let startItems={'Paladino':[6,15],'Ladino':[1,15],'Charmer':[4,16],'Beastmaster':[1,15]};
+  (startItems[selectedClass]||[1,15]).forEach(id=>addToInventory(id));
+  player.gold=50;
+  player.lastDailyReset=Date.now();
+  initGame();
+  showTutorial();
+  addChat(`Bem-vindo a Arinar, ${name}! Você é um ${selectedClass} da facção ${selectedFaction}.`, 'chat-system');
+  addChat('Fale com o Capitão Aldric para começar suas missões!', 'chat-quest');
+  // Evento aleatório
+  if(Math.random()<0.3) setTimeout(startEvent, 5000);
+  saveGame();
+}
+
+function initGame() {
+  document.getElementById('charScreen').classList.add('hidden');
+  document.getElementById('titleScreen').classList.add('hidden');
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  gameState='playing';
+  generateMap();
+  spawnEnemies();
+  spawnNPCs();
+  spawnBots();
+  setupSkillBar();
+  updateHUD();
+  updateQuestUI();
+  updateFactionBar();
+  // Chat inicial simulado
+  setTimeout(()=>addChat('[DragonSlayer]: Alguém quer grupo para a masmorra?', 'chat-system'), 3000);
+  setTimeout(()=>addChat('[ShadowBlade]: Cuidado com os Dragões Menores!', 'chat-system'), 8000);
+  setTimeout(()=>addChat('[Sistema]: Bem-vindo a Arinar Online! Bom jogo!', 'chat-level'), 1000);
+  // Respawn periódico de inimigos
+  setInterval(()=>{ if(gameState==='playing') { for(let i=0;i<3;i++) spawnEnemy(); } }, 5000);
+  // Salvar periodicamente
+  setInterval(()=>{ if(gameState==='playing') saveGame(); }, 30000);
+}
+
+// ===== INTERAÇÃO COM NPCs =====
+function checkNPCInteraction() {
+  if(npcDialogOpen) return;
+  entities.forEach(e=>{
+    if(e.type!=='npc') return;
+    let dx=e.x-player.x, dy=e.y-player.y;
+    if(Math.sqrt(dx*dx+dy*dy)<50) {
+      openNPCDialog(e);
+    }
+  });
+}
+
+// ===== LOOP PRINCIPAL =====
+function gameLoop(timestamp) {
+  requestAnimationFrame(gameLoop);
+  let dt=(timestamp-lastTime)/1000;
+  lastTime=timestamp;
+  if(dt>0.1) dt=0.1;
+  if(gameState==='playing') {
+    gameTime++;
+    updatePlayer(dt);
+    updateEntities(dt);
+    updateParticles();
+    updateFloatingTexts();
+    updateCamera();
+    // Evento sazonal
+    if(eventActive) {
+      eventTimer--;
+      if(eventTimer<=0) {
+        eventActive=false;
+        document.getElementById('eventBanner').style.display='none';
+        addChat('Evento encerrado!', 'chat-system');
+      }
+    }
+    // Chat de bots periódico
+    chatTimer++;
+    if(chatTimer>600) {
+      chatTimer=0;
+      let msgs=['[Sistema] Novo evento em breve!','[Sistema] PvP ativo na zona vermelha!','[WolfMaster] Alguém viu o Lich?'];
+      addChat(msgs[rand(0,msgs.length-1)], 'chat-system');
+    }
+    render();
+  }
+}
+
+// ===== EVENTOS DE INPUT =====
+window.addEventListener('keydown', e=>{
+  keys[e.key]=true;
+  if(gameState==='playing') {
+    if(e.key==='1') useSkill(0);
+    if(e.key==='2') useSkill(1);
+    if(e.key==='3') useSkill(2);
+    if(e.key==='4') useSkill(3);
+    if(e.key==='5') useSkill(4);
+    if(e.key==='i'||e.key==='I') toggleInventory();
+    if(e.key==='k'||e.key==='K') toggleSkillTree();
+    if(e.key==='m'||e.key==='M') toggleWorldMap();
+    if(e.key===' '||e.key==='Enter') {
+      if(tutorialActive) advanceTutorial();
+      else checkNPCInteraction();
+      e.preventDefault();
+    }
+    if(e.key==='Escape') {
+      closeNPCDialog();
+      document.getElementById('inventoryPanel').style.display='none';
+      document.getElementById('skillTreePanel').style.display='none';
+      document.getElementById('worldMapPanel').style.display='none';
+    }
+  }
+});
+
+window.addEventListener('keyup', e=>{ keys[e.key]=false; });
+
+canvas_click_handler = function(e) {
+  if(gameState!=='playing') return;
+  initAudio();
+  let rect=canvas.getBoundingClientRect();
+  let mx=e.clientX-rect.left+cam.x;
+  let my=e.clientY-rect.top+cam.y;
+  mouseWorld={x:mx,y:my};
+  // Clicar em tutorial
+  if(tutorialActive) { advanceTutorial(); return; }
+  // Clicar em NPC
+  let clickedNPC=null;
+  entities.forEach(en=>{
+    if(en.type==='npc') {
+      if(mx>=en.x&&mx<=en.x+en.w&&my>=en.y&&my<=en.y+en.h) clickedNPC=en;
+    }
+  });
+  if(clickedNPC) { openNPCDialog(clickedNPC); return; }
+  // Clicar em inimigo
+  let clickedEnemy=null;
+  entities.forEach(en=>{
+    if(en.type==='enemy'&&en.hp>0&&en.state!=='dead') {
+      if(mx>=en.x-5&&mx<=en.x+en.w+5&&my>=en.y-5&&my<=en.y+en.h+5) clickedEnemy=en;
+    }
+  });
+  if(clickedEnemy) {
+    autoAttackTarget=clickedEnemy;
+    attackEnemy(clickedEnemy, 0);
+    return;
+  }
+  // Clicar em loot
+  lootDrops.forEach(l=>{
+    let dx=l.x-mx, dy=l.y-my;
+    if(Math.sqrt(dx*dx+dy*dy)<20) {
+      if(addToInventory(l.id)) {
+        let d=ITEM_DEFS.find(i=>i.id===l.id);
+        addChat(`Pegou: ${d?d.name:'Item'}`, 'chat-loot');
+        questManager.updateProgress('collect', d?d.name:'any');
+        questManager.updateProgress('collect', 'any');
+        lootDrops.splice(lootDrops.indexOf(l),1);
+        playSound('loot');
+      }
+    }
+  });
+};
+
+// ===== RESIZE =====
+function resizeCanvas() {
+  canvas.width=window.innerWidth;
+  canvas.height=window.innerHeight;
+}
+
+// ===== UTILITÁRIOS =====
+function rand(min,max) { return Math.floor(Math.random()*(max-min+1))+min; }
+function clamp(v,min,max) { return Math.max(min,Math.min(max,v)); }
+
+// ===== INICIALIZAÇÃO =====
+window.onload = function() {
+  canvas=document.getElementById('gameCanvas');
+  ctx=canvas.getContext('2d');
+  minimapCanvas=document.getElementById('minimapCanvas');
+  minimapCtx=minimapCanvas.getContext('2d');
+  resizeCanvas();
+  window.addEventListener('resize',resizeCanvas);
+  canvas.addEventListener('click', canvas_click_handler);
+  // Seleção padrão
+  selectFaction('Sentinelas');
+  selectClass('Paladino');
+  // Iniciar loop
+  requestAnimationFrame(gameLoop);
+  // Renderizar fundo animado na tela de título
+  renderTitleBg();
+};
+
+// Fundo animado da tela de título
+let titleBgFrame=0;
+function renderTitleBg() {
+  if(gameState!=='title'&&gameState!=='char') { requestAnimationFrame(renderTitleBg); return; }
+  titleBgFrame++;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#000';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  // Estrelas
+  for(let i=0;i<80;i++) {
+    let x=(i*137+titleBgFrame*0.3)%canvas.width;
+    let y=(i*97+titleBgFrame*0.1)%canvas.height;
+    let alpha=0.3+Math.sin(titleBgFrame*0.05+i)*0.3;
+    ctx.fillStyle=`rgba(255,255,200,${alpha})`;
+    ctx.fillRect(x,y,1,1);
+  }
+  // Partículas de ouro
+  for(let i=0;i<20;i++) {
+    let x=(i*200+titleBgFrame*0.8)%canvas.width;
+    let y=canvas.height-(((titleBgFrame*0.5+i*80)%canvas.height));
+    ctx.fillStyle=`rgba(200,168,0,${0.1+Math.sin(i)*0.1})`;
+    ctx.fillRect(x,y,2,2);
+  }
+  requestAnimationFrame(renderTitleBg);
+}
+</script>
+</body>
+</html>
